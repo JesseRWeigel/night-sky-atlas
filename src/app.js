@@ -809,7 +809,8 @@ function toDateInput(date) {
 }
 
 function updateTimeUi() {
-  dateTimeInput.value = toDateInput(state.date);
+  // The live sky keeps updating while the observer edits the UTC field.
+  if (document.activeElement !== dateTimeInput) dateTimeInput.value = toDateInput(state.date);
   const solarOffsetMinutes = Math.round(state.longitude * 4);
   const solarDate = new Date(state.date.getTime() + solarOffsetMinutes * 60000);
   $("#localTimeLabel").textContent = `${solarDate.toISOString().slice(11, 16)} mean solar time at longitude`;
