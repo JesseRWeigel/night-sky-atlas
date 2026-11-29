@@ -1,3 +1,4 @@
+import { AppError } from "./app-error.js";
 import { buildCatalogAt, previewObservingPlan } from "./observing.js";
 import { decodePortablePlan, encodePortablePlan } from "./portable-plan.js";
 
@@ -17,17 +18,30 @@ export function formatPortableTime(utc, timezone = Intl.DateTimeFormat().resolve
 export function previewPortableAtLocation(json, location) {
   const recipe = decodePortablePlan(json);
   const { startTimeUtc, audience, durationMinutes, targetIds, categoryRequirements } = recipe;
-  return previewObservingPlan(buildCatalogAt(startTimeUtc), {
-    context: { ...location, date: startTimeUtc },
-    previewId: "portable-readonly",
-    title: "Imported plan preview",
-    now: startTimeUtc,
-    audience,
-    durationMinutes,
-    targetIds,
-    categoryRequirements,
-    minAltitude: 0,
-  });
+  const catalog = buildCatalogAt(startTimeUtc);
+  try {
+    return previewObservingPlan(catalog, {
+      context: { ...location, date: startTimeUtc },
+      previewId: "portable-readonly",
+      title: "Imported plan preview",
+      now: startTimeUtc,
+      audience,
+      durationMinutes,
+      targetIds,
+      categoryRequirements,
+      minAltitude: 0,
+    });
+  } catch (error) {
+    const violations = error.details?.violations;
+    if (error.code !== "PLAN_CONSTRAINT_FAILED" || !violations?.length ||
+        !violations.every(({ reason }) => reason === "MINIMUM_ALTITUDE")) throw error;
+    const names = violations.map(({ targetId }) =>
+      catalog.find(({ id }) => id === targetId)?.name ?? targetId);
+    const targets = new Intl.ListFormat("en").format(names);
+    const problem = names.length === 1 ? "goes below the horizon during its scheduled slot" :
+      "go below the horizon during their scheduled slots";
+    throw new AppError(error.code, `${targets} ${problem}.`, error.details);
+  }
 }
 
 export function mountPortablePlanUi({ root, getPlan, getLocation }) {
@@ -77,7 +91,7 @@ export function mountPortablePlanUi({ root, getPlan, getLocation }) {
       result.textContent = `${formatPortableTime(preview.context.date)}. Preview for ${place}, checked against the horizon only. No plan was saved or replaced.`;
       for (const target of preview.targets) {
         const row = root.ownerDocument.createElement("li");
-        row.textContent = `${target.name} · ${formatPortableTime(target.scheduledTime)}`;
+        row.textContent = `${target.name} · ${formatPortableTime(target.scheduledTime)} · ${Math.round(target.minimumAltitude)}° minimum altitude`;
         targets.append(row);
       }
     } catch (error) {

@@ -59,7 +59,8 @@ test("manual controls preview export and import without writing the saved plan",
     ownerDocument: { createElement: () => new FakeNode() },
   });
   let plan = null;
-  const ui = mountPortablePlanUi({ root, getPlan: () => plan, getLocation: () => location });
+  let currentLocation = location;
+  const ui = mountPortablePlanUi({ root, getPlan: () => plan, getLocation: () => currentLocation });
   const click = (id) => node(id).dispatchEvent(new Event("click"));
   click("portableExport");
   assert.match(node("portableResult").textContent, /Save a plan/);
@@ -75,6 +76,14 @@ test("manual controls preview export and import without writing the saved plan",
   click("portableImport");
   assert.match(node("portableResult").textContent, /Preview for Fixture observer.*No plan was saved or replaced/);
   assert.equal(node("portableTargets").children.length, 2);
+  assert.match(node("portableTargets").children[0].textContent, /Vega.*87° minimum altitude/);
+  assert.match(node("portableTargets").children[1].textContent, /Deneb.*69° minimum altitude/);
+  currentLocation = { ...location, latitude: -70 };
+  click("portableImport");
+  assert.match(node("portableResult").textContent, /Vega.*Deneb.*below the horizon during their scheduled slots/);
+  assert.equal(node("portableTargets").children.length, 0);
+  assert.deepEqual(plan, original);
+  currentLocation = location;
   for (const invalid of ["bogus", JSON.stringify({ ...recipe, version: 9 })]) {
     node("portableInput").value = invalid;
     click("portableImport");
