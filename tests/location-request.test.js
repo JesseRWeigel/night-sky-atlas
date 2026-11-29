@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createLocationRequest } from "../src/location-request.js";
+import { createLocationRequest, wireManualCoordinates } from "../src/location-request.js";
 
 function setup(getGeolocation) {
   const attempts = [];
@@ -66,4 +66,43 @@ test("missing, blocked and denied geolocation leave manual observing controls us
   denied.controller.request();
   denied.attempts[0].failure({ message: "Permission denied" });
   assert.equal(denied.messages.at(-1), "Location unavailable: Permission denied");
+});
+
+function manualSetup() {
+  const latitudeInput = Object.assign(new EventTarget(), { value: "40.7" });
+  const longitudeInput = Object.assign(new EventTarget(), { value: "-74" });
+  const { controller, attempts, messages, applied } = setup();
+  wireManualCoordinates({
+    latitudeInput, longitudeInput,
+    invalidateDevice: controller.invalidate,
+    showMessage: (message) => messages.push(message),
+    apply: (...coordinates) => applied.push(coordinates),
+  });
+  return { latitudeInput, longitudeInput, controller, attempts, messages, applied };
+}
+
+test("clearing a coordinate leaves the observing site unchanged, but explicit zero is valid", () => {
+  const { latitudeInput, longitudeInput, messages, applied } = manualSetup();
+  for (const value of ["", "  ", "91", "NaN"]) {
+    latitudeInput.value = value;
+    latitudeInput.dispatchEvent(new Event("change"));
+    assert.deepEqual(applied, []);
+    assert.match(messages.at(-1), /Enter a latitude/);
+  }
+  latitudeInput.value = "0";
+  longitudeInput.value = "0";
+  longitudeInput.dispatchEvent(new Event("change"));
+  assert.deepEqual(applied, [[0, 0]]);
+  assert.equal(messages.at(-1), "Custom coordinates applied.");
+});
+
+test("typing coordinates cancels a pending device fix before the field commits", () => {
+  const { latitudeInput, controller, attempts, messages, applied } = manualSetup();
+  controller.request();
+  latitudeInput.value = "";
+  latitudeInput.dispatchEvent(new Event("input"));
+  attempts[0].success(fix);
+  assert.deepEqual(applied, []);
+  assert.equal(latitudeInput.value, "");
+  assert.equal(messages.at(-1), "");
 });

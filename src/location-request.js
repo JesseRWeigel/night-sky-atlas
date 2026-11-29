@@ -37,3 +37,22 @@ export function createLocationRequest({ getGeolocation, showMessage, apply }) {
     },
   };
 }
+
+export function wireManualCoordinates({ latitudeInput, longitudeInput, invalidateDevice, showMessage, apply }) {
+  const coordinate = (input) => input.value.trim() ? Number(input.value) : NaN;
+  const commit = () => {
+    const latitude = coordinate(latitudeInput);
+    const longitude = coordinate(longitudeInput);
+    if (!Number.isFinite(latitude) || Math.abs(latitude) > 90 ||
+        !Number.isFinite(longitude) || Math.abs(longitude) > 180) {
+      showMessage("Enter a latitude from −90 to 90 and longitude from −180 to 180.");
+      return;
+    }
+    apply(latitude, longitude);
+    showMessage("Custom coordinates applied.");
+  };
+  for (const input of [latitudeInput, longitudeInput]) {
+    input.addEventListener("input", invalidateDevice);
+    input.addEventListener("change", commit);
+  }
+}
