@@ -1,4 +1,4 @@
-import { createLocationRequest } from "./location-request.js";
+import { createLocationRequest, wireManualCoordinates } from "./location-request.js";
 import { skyShortcut } from "./keyboard.js";
 import {
   angularSeparation,
@@ -1055,19 +1055,13 @@ function bindControls() {
     const [lat, lon, name] = event.target.value.split(",");
     setLocation(Number(lat), Number(lon), name);
   });
-  const commitCoordinates = () => {
-    const lat = Number($("#latitudeInput").value);
-    const lon = Number($("#longitudeInput").value);
-    if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
-      $("#locationMessage").textContent = "Enter a latitude from −90 to 90 and longitude from −180 to 180.";
-      return;
-    }
-    $("#sitePreset").value = "custom";
-    setLocation(lat, lon, "Custom location");
-    $("#locationMessage").textContent = "Custom coordinates applied.";
-  };
-  $("#latitudeInput").addEventListener("change", commitCoordinates);
-  $("#longitudeInput").addEventListener("change", commitCoordinates);
+  wireManualCoordinates({
+    latitudeInput: $("#latitudeInput"),
+    longitudeInput: $("#longitudeInput"),
+    invalidateDevice: locationRequest.invalidate,
+    showMessage: (text) => { $("#locationMessage").textContent = text; },
+    apply: (latitude, longitude) => setLocation(latitude, longitude, "Custom location"),
+  });
   $("#useLocation").addEventListener("click", locationRequest.request);
 
   dateTimeInput.addEventListener("change", () => {
