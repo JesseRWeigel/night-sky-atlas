@@ -91,6 +91,21 @@ test("manual controls preview export and import without writing the saved plan",
     assert.equal(node("portableTargets").children.length, 0);
     assert.deepEqual(plan, original);
   }
+  // Replacing the saved plan must discard the old export without clearing the import preview.
+  currentLocation = location;
+  node("portableInput").value = json;
+  click("portableImport");
+  const previewMessage = node("portableResult").textContent;
+  assert.match(previewMessage, /No plan was saved or replaced/);
+  plan = previewPortableAtLocation(JSON.stringify({ ...recipe, durationMinutes: 24 }), location);
+  ui.invalidateSavedPlan();
+  assert.equal(node("portableOutputGroup").hidden, true);
+  assert.equal(node("portableExportTime").textContent, "");
+  assert.equal(node("portableOutput").value, "");
+  assert.equal(node("portableInput").value, json);
+  assert.equal(node("portableResult").textContent, previewMessage);
+  click("portableExport");
+  assert.equal(JSON.parse(node("portableOutput").value).durationMinutes, 24);
   ui.close();
   assert.equal(root.open, false);
   assert.equal(node("portableInput").value, "");

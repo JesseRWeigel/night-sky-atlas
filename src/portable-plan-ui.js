@@ -51,6 +51,7 @@ export function mountPortablePlanUi({ root, getPlan, getLocation }) {
   const input = find("portableInput");
   const outputGroup = find("portableOutputGroup");
   const output = find("portableOutput");
+  const exportButton = find("portableExport");
   let importResultVisible = false;
   const clearPreview = () => {
     importResultVisible = false;
@@ -62,7 +63,7 @@ export function mountPortablePlanUi({ root, getPlan, getLocation }) {
     output.value = "";
     find("portableExportTime").textContent = "";
   };
-  find("portableExport").addEventListener("click", () => {
+  exportButton.addEventListener("click", () => {
     clearPreview();
     clearExport();
     const plan = getPlan();
@@ -106,6 +107,13 @@ export function mountPortablePlanUi({ root, getPlan, getLocation }) {
   root.addEventListener("toggle", () => { if (!root.open) reset(); });
   return {
     close() { root.open = false; reset(); },
+    invalidateSavedPlan() {
+      if (outputGroup.hidden) return;
+      const focusedExport = root.ownerDocument.activeElement === output;
+      clearExport();
+      if (!importResultVisible) result.textContent = "Saved plan changed. Create a new shareable copy.";
+      if (focusedExport) exportButton.focus();
+    },
     invalidateLocation() {
       if (!importResultVisible) return;
       clearPreview();
