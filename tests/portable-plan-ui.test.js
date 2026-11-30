@@ -50,7 +50,7 @@ test("manual controls preview export and import without writing the saved plan",
   }
   const nodes = new Map([
     "portableResult", "portableTargets", "portableInput", "portableOutputGroup", "portableOutput",
-    "portableExportTime", "portableExport", "portableImport",
+    "portableExportTime", "portableExport", "portableExportStatus", "portableImport",
   ].map((id) => [id, new FakeNode()]));
   const node = (id) => nodes.get(id);
   const root = Object.assign(new FakeNode(), {
@@ -63,7 +63,8 @@ test("manual controls preview export and import without writing the saved plan",
   const ui = mountPortablePlanUi({ root, getPlan: () => plan, getLocation: () => currentLocation });
   const click = (id) => node(id).dispatchEvent(new Event("click"));
   click("portableExport");
-  assert.match(node("portableResult").textContent, /Save a plan/);
+  assert.match(node("portableExportStatus").textContent, /Save a plan/);
+  assert.equal(node("portableResult").textContent, "");
   plan = { ...previewPortableAtLocation(JSON.stringify(recipe), location), title: "Private Title", notes: "Private Notes" };
   const original = structuredClone(plan);
   click("portableExport");
@@ -104,8 +105,12 @@ test("manual controls preview export and import without writing the saved plan",
   assert.equal(node("portableOutput").value, "");
   assert.equal(node("portableInput").value, json);
   assert.equal(node("portableResult").textContent, previewMessage);
+  assert.match(node("portableExportStatus").textContent, /Saved plan changed/);
   click("portableExport");
+  assert.equal(node("portableExportStatus").textContent, "");
   assert.equal(JSON.parse(node("portableOutput").value).durationMinutes, 24);
+  assert.equal(node("portableResult").textContent, previewMessage);
+  assert.equal(node("portableTargets").children.length, 2);
   ui.close();
   assert.equal(root.open, false);
   assert.equal(node("portableInput").value, "");

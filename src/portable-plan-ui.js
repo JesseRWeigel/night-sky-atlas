@@ -52,6 +52,7 @@ export function mountPortablePlanUi({ root, getPlan, getLocation }) {
   const outputGroup = find("portableOutputGroup");
   const output = find("portableOutput");
   const exportButton = find("portableExport");
+  const exportStatus = find("portableExportStatus");
   let importResultVisible = false;
   const clearPreview = () => {
     importResultVisible = false;
@@ -60,15 +61,15 @@ export function mountPortablePlanUi({ root, getPlan, getLocation }) {
   };
   const clearExport = () => {
     outputGroup.hidden = true;
+    exportStatus.textContent = "";
     output.value = "";
     find("portableExportTime").textContent = "";
   };
   exportButton.addEventListener("click", () => {
-    clearPreview();
     clearExport();
     const plan = getPlan();
     if (!plan) {
-      result.textContent = "Save a plan before creating a shareable copy.";
+      exportStatus.textContent = "Save a plan before creating a shareable copy.";
       return;
     }
     try {
@@ -78,7 +79,7 @@ export function mountPortablePlanUi({ root, getPlan, getLocation }) {
       outputGroup.hidden = false;
       output.focus();
     } catch {
-      result.textContent = "Could not export this saved plan.";
+      exportStatus.textContent = "Could not export this saved plan.";
     }
   });
   input.addEventListener("input", clearPreview);
@@ -111,7 +112,7 @@ export function mountPortablePlanUi({ root, getPlan, getLocation }) {
       if (outputGroup.hidden) return;
       const focusedExport = root.ownerDocument.activeElement === output;
       clearExport();
-      if (!importResultVisible) result.textContent = "Saved plan changed. Create a new shareable copy.";
+      exportStatus.textContent = "Saved plan changed. Create a new shareable copy.";
       if (focusedExport) exportButton.focus();
     },
     invalidateLocation() {
