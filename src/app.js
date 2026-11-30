@@ -35,7 +35,7 @@ const surveySpinner = surveyBadge.querySelector(".spinner");
 const dateTimeInput = $("#dateTimeInput");
 const speedSelect = $("#speedSelect");
 const inspector = $("#inspector");
-let portablePlanUi = { close() {}, invalidateLocation() {} };
+let portablePlanUi = { close() {}, invalidateLocation() {}, invalidateSavedPlan() {} };
 let planUi = { render() {}, focusTarget() {}, announce() {} };
 
 const state = {
@@ -906,6 +906,9 @@ function onStateChanged(change) {
     closeMenus();
     inspector.classList.add("open");
     $("#tonightToggle").setAttribute("aria-expanded", "true");
+  }
+  if (change.type === "plan-saved" || change.type === "plan-save-memory-only") {
+    portablePlanUi.invalidateSavedPlan();
   }
   if (change.type.startsWith("plan-") || change.type === "tour-advanced") {
     planUi.render();
