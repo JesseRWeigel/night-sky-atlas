@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import * as appActionsModule from "../src/app-actions.js";
 import { PLAN_STORAGE_KEY } from "../src/plan-store.js";
+import { planChipPresentation, renderPlanMarkup } from "../src/plan-ui.js";
 
 const { createAppActions } = appActionsModule;
 
@@ -588,7 +589,7 @@ test("target details and plan preview also require an explicit time zone", () =>
   assert.deepEqual(changes, []);
 });
 
-test("discarding an agent preview leaves saved tour progress and storage intact", () => {
+test("the plan chip follows an agent preview and restores saved tour progress when dismissed", () => {
   const { actions, state, stored } = harness();
   actions.createManualPlan({ title: "Saved tour", audience: "general", durationMinutes: 20 });
   actions.addTargetToPlan("star-vega");
@@ -610,8 +611,13 @@ test("discarding an agent preview leaves saved tour progress and storage intact"
   assert.throws(() => actions.dismissPlanPreview({ previewId: "stale" }),
     (error) => error.code === "PLAN_PREVIEW_NOT_FOUND");
   assert.equal(state.planPreview, preview);
+  const snapshot = () => ({ preview: state.planPreview, plan: state.plan, tour: state.tour });
+  assert.match(renderPlanMarkup(snapshot()), /Agent preview/);
+  assert.deepEqual(planChipPresentation(snapshot()), { text: "1", ariaLabel: "1 target" });
   actions.dismissPlanPreview({ previewId: preview.id });
   assert.equal(state.planPreview, null);
+  assert.match(renderPlanMarkup(snapshot()), /Tour in progress/);
+  assert.deepEqual(planChipPresentation(snapshot()), { text: "1/2", ariaLabel: "Tour target 1 of 2" });
   assert.deepEqual(state.plan, saved);
   assert.equal(stored.get(PLAN_STORAGE_KEY), persisted);
   assert.equal(actions.advanceTour({ direction: "next" }).target.id, "star-arcturus");

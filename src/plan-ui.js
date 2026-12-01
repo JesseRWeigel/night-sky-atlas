@@ -7,7 +7,7 @@ const CATEGORY_LABELS = {
 export function planChipPresentation(snapshot = {}) {
   const count = (snapshot.preview || snapshot.plan)?.targets?.length || 0;
   const index = snapshot.tour?.currentIndex;
-  if (snapshot.plan && snapshot.tour?.active && Number.isInteger(index) && index >= 0 && index < count) {
+  if (!snapshot.preview && snapshot.plan && snapshot.tour?.active && Number.isInteger(index) && index >= 0 && index < count) {
     return { text: `${index + 1}/${count}`, ariaLabel: `Tour target ${index + 1} of ${count}` };
   }
   return { text: String(count), ariaLabel: `${count} ${count === 1 ? "target" : "targets"}` };
