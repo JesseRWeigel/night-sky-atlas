@@ -887,6 +887,7 @@ function onStateChanged(change) {
   if (change.type === "observer-location") {
     locationRequest.invalidate();
     portablePlanUi.invalidateLocation();
+    if (state.plan && !state.planPreview) planUi.render();
     syncLocationControls();
     updateTimeUi();
   }
@@ -1218,7 +1219,7 @@ function init() {
     closeButton: $("#closePlan"),
     status: $("#planStatus"),
     actions: plannerActions,
-    getSnapshot: () => ({ preview: state.planPreview, plan: state.plan, tour: state.tour }),
+    getSnapshot: () => ({ preview: state.planPreview, plan: state.plan, tour: state.tour, observer: state }),
     onClose: () => setPlanPanelOpen(false),
     closeTopmostOverlay,
   });
