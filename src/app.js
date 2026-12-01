@@ -21,6 +21,7 @@ import { CATALOG, CONSTELLATION_LINES, DEEP_SKY, SOLAR_SYSTEM_INFO, STARS } from
 import { getBrowserStorage, loadPlan } from "./plan-store.js";
 import { mountPortablePlanUi } from "./portable-plan-ui.js";
 import { mountPlanUi, planChipPresentation } from "./plan-ui.js";
+import { renderTonightList } from "./tonight-list.js";
 import { setupWebMcp } from "./webmcp.js";
 
 const storage = getBrowserStorage(window);
@@ -796,12 +797,7 @@ function updateTonightList() {
       return score(a) - score(b);
     })
     .slice(0, 4);
-  const list = $("#tonightList");
-  list.innerHTML = `<div class="tonight-title">In your sky now</div>${bright.map(({ object, horizontal }) => `
-    <button class="tonight-item" data-id="${object.id}">
-      <span><strong>${object.name}</strong><small>${object.type}${object.constellation ? ` · ${object.constellation}` : ""}</small></span>
-      <span>${Math.round(horizontal.alt)}° high</span>
-    </button>`).join("")}`;
+  renderTonightList($("#tonightList"), bright);
 }
 
 function toDateInput(date) {
