@@ -103,7 +103,7 @@ function normalizeDraft(draft) {
   };
 }
 
-function observerMatchesPlan(planContext, observer) {
+export function observerMatchesPlan(planContext, observer) {
   const tolerance = 0.0001;
   const longitudeDelta = Math.abs(planContext.longitude - observer.longitude);
   // Longitudes +180° and -180° represent the same meridian.

@@ -622,3 +622,39 @@ test("the plan chip follows an agent preview and restores saved tour progress wh
   assert.equal(stored.get(PLAN_STORAGE_KEY), persisted);
   assert.equal(actions.advanceTour({ direction: "next" }).target.id, "star-arcturus");
 });
+
+test("saved route navigation explains a changed observing location and recovers when restored", () => {
+  const { actions, state } = harness();
+  actions.createManualPlan({ title: "Home route", audience: "general", durationMinutes: 20 });
+  actions.addTargetToPlan("star-vega");
+  actions.addTargetToPlan("star-arcturus");
+  actions.savePlan({ previewId: state.planPreview.id });
+  const markup = () => renderPlanMarkup({ plan: state.plan, tour: state.tour, observer: state });
+  assert.match(markup(), /data-action="start-tour">Start tour/);
+
+  const remote = { latitude: 51.5074, longitude: -0.1278, locationName: "London" };
+  const home = { latitude: state.latitude, longitude: state.longitude, locationName: state.locationName };
+  actions.setObserverLocation(remote);
+  assert.match(markup(), /Return to the plan location/);
+  assert.match(markup(), /data-action="start-tour" disabled>Start tour/);
+  assert.throws(() => actions.advanceTour({ direction: "start" }), { code: "LOCATION_MISMATCH" });
+
+  actions.setObserverLocation(home);
+  actions.advanceTour({ direction: "start" });
+  assert.match(markup(), /data-action="next-target">Next target/);
+  assert.match(markup(), /data-action="go-target" data-index="1" aria-label="Go to Arcturus">Arcturus/);
+
+  actions.setObserverLocation(remote);
+  assert.match(markup(), /Target 1 of 2/);
+  assert.match(markup(), /Return to the plan location/);
+  assert.match(markup(), /New York City/);
+  assert.match(markup(), /40\.7128°, -74\.0060°/);
+  assert.match(markup(), /data-action="next-target" disabled>Next target/);
+  assert.match(markup(), /data-action="go-target" data-index="1" aria-label="Go to Arcturus" disabled>Arcturus/);
+  assert.equal(state.plan.currentIndex, 0);
+
+  actions.setObserverLocation(home);
+  assert.doesNotMatch(markup(), /Return to the plan location/);
+  assert.match(markup(), /data-action="next-target">Next target/);
+  assert.equal(actions.advanceTour({ direction: "next" }).target.id, "star-arcturus");
+});

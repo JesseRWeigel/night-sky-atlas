@@ -1,3 +1,5 @@
+import { observerMatchesPlan } from "./app-actions.js";
+
 const CATEGORY_LABELS = {
   planet: "Planet",
   bright_star: "Bright star",
@@ -56,7 +58,7 @@ function renderContext(context = {}) {
     </dl>`;
 }
 
-function renderTargets(targets = [], mode) {
+function renderTargets(targets = [], mode, locationMismatch = false) {
   if (targets.length === 0) {
     return '<p class="plan-empty-targets">Select a target in the sky, then choose Add to plan.</p>';
   }
@@ -75,7 +77,7 @@ function renderTargets(targets = [], mode) {
           <button type="button" data-action="remove-target" data-target-id="${targetId}" aria-label="Remove ${name} from plan">Remove</button>
         </div>` : "";
       const targetName = mode === "tour"
-        ? `<button type="button" class="plan-target-name" data-action="go-target" data-index="${index}" aria-label="Go to ${name}">${name}</button>`
+        ? `<button type="button" class="plan-target-name" data-action="go-target" data-index="${index}" aria-label="Go to ${name}"${locationMismatch ? " disabled" : ""}>${name}</button>`
         : `<strong class="plan-target-name">${name}</strong>`;
       return `<li class="plan-target plan-target-${status}" data-target-id="${targetId}" tabindex="-1">
         <span class="plan-node" aria-hidden="true"></span>
@@ -132,20 +134,27 @@ function renderPreview(preview) {
   </section>`;
 }
 
-function renderSaved(plan) {
+function locationWarning(locationMismatch) {
+  return locationMismatch
+    ? '<p class="plan-validation" role="status">Return to the plan location in the observer controls to use this tour.</p>'
+    : "";
+}
+
+function renderSaved(plan, locationMismatch) {
   return `<section class="plan-state plan-saved-state">
     <span class="plan-state-label">Saved route</span>
     <h3 tabindex="-1">${escapeHtml(plan.title)}</h3>
     ${renderContext(plan.context)}
+    ${locationWarning(locationMismatch)}
     ${renderTargets(plan.targets, "saved")}
     <div class="plan-footer-actions">
       <button type="button" class="plan-secondary-action" data-action="edit-plan">Edit plan</button>
-      <button type="button" class="plan-primary-action" data-action="start-tour"${plan.targets?.length ? "" : " disabled"}>Start tour</button>
+      <button type="button" class="plan-primary-action" data-action="start-tour"${plan.targets?.length && !locationMismatch ? "" : " disabled"}>Start tour</button>
     </div>
   </section>`;
 }
 
-function renderTour(plan, tour) {
+function renderTour(plan, tour, locationMismatch) {
   const targets = Array.isArray(plan.targets) ? plan.targets : [];
   const index = Number.isInteger(tour.currentIndex) ? tour.currentIndex : plan.currentIndex;
   const progress = targets.length ? `Target ${index + 1} of ${targets.length}` : "No targets";
@@ -153,18 +162,22 @@ function renderTour(plan, tour) {
     <span class="plan-state-label">Tour in progress</span>
     <h3 tabindex="-1">${escapeHtml(plan.title)}</h3>
     <p class="plan-progress" aria-live="polite">${progress}</p>
-    ${renderTargets(targets, "tour")}
+    ${locationWarning(locationMismatch)}
+    ${locationMismatch ? renderContext(plan.context) : ""}
+    ${renderTargets(targets, "tour", locationMismatch)}
     <div class="plan-footer-actions plan-tour-actions">
-      <button type="button" class="plan-secondary-action" data-action="previous-target"${index <= 0 ? " disabled" : ""}>Previous target</button>
-      <button type="button" class="plan-primary-action" data-action="next-target"${index >= targets.length - 1 ? " disabled" : ""}>Next target</button>
+      <button type="button" class="plan-secondary-action" data-action="previous-target"${locationMismatch || index <= 0 ? " disabled" : ""}>Previous target</button>
+      <button type="button" class="plan-primary-action" data-action="next-target"${locationMismatch || index >= targets.length - 1 ? " disabled" : ""}>Next target</button>
     </div>
   </section>`;
 }
 
 export function renderPlanMarkup(snapshot = {}) {
   if (snapshot.preview) return renderPreview(snapshot.preview);
-  if (snapshot.plan && snapshot.tour?.active) return renderTour(snapshot.plan, snapshot.tour);
-  if (snapshot.plan) return renderSaved(snapshot.plan);
+  const locationMismatch = snapshot.plan?.context && snapshot.observer &&
+    !observerMatchesPlan(snapshot.plan.context, snapshot.observer);
+  if (snapshot.plan && snapshot.tour?.active) return renderTour(snapshot.plan, snapshot.tour, locationMismatch);
+  if (snapshot.plan) return renderSaved(snapshot.plan, locationMismatch);
   return renderEmpty();
 }
 
