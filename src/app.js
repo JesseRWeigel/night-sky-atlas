@@ -741,8 +741,6 @@ function showInspector(object) {
   $("#objectDistance").textContent = object.distance;
   $("#objectMass").textContent = object.mass || "Not precisely known";
   $("#objectComposition").textContent = object.composition;
-  $("#objectRa").textContent = formatRa(object.ra);
-  $("#objectDec").textContent = formatDec(object.dec);
 
   const hero = $("#objectHero");
   if (object.image) {
@@ -775,6 +773,8 @@ function showInspector(object) {
 function updateInspectorPosition() {
   const object = state.selected;
   if (!object || $("#objectInspector").hidden) return;
+  $("#objectRa").textContent = formatRa(object.ra);
+  $("#objectDec").textContent = formatDec(object.dec);
   const horizontal = equatorialToHorizontal(object.ra, object.dec, state.date, state.latitude, state.longitude);
   $("#objectAlt").textContent = `${horizontal.alt.toFixed(1)}°`;
   $("#objectAz").textContent = `${horizontal.az.toFixed(1)}° · ${cardinal(horizontal.az)}`;
@@ -805,6 +805,8 @@ function toDateInput(date) {
 }
 
 function updateTimeUi() {
+  // A time jump invalidates the ephemeris. Refresh before reading it in the inspector and Tonight list.
+  updateDynamicCatalog();
   // The live sky keeps updating while the observer edits the UTC field.
   if (document.activeElement !== dateTimeInput) dateTimeInput.value = toDateInput(state.date);
   const solarOffsetMinutes = Math.round(state.longitude * 4);
