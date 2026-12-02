@@ -595,23 +595,25 @@ function chooseSurvey() {
 
 function scheduleSurvey() {
   window.clearTimeout(state.surveyTimer);
+  // Invalidate the previous image immediately, including while the next
+  // request is debounced or after switching back to the local sky.
+  const requestId = ++state.surveyRequest;
+  state.surveyReady = false;
+  surveyImage.classList.remove("visible");
   if (!isSurveyMode()) {
-    state.surveyReady = false;
-    surveyImage.classList.remove("visible");
     surveyBadge.hidden = true;
     return;
   }
   surveyBadge.hidden = false;
   surveySpinner.style.display = "block";
   surveyStatus.textContent = "Preparing deep-sky survey…";
-  state.surveyTimer = window.setTimeout(loadSurvey, 420);
+  state.surveyTimer = window.setTimeout(() => loadSurvey(requestId), 420);
 }
 
-function loadSurvey() {
-  if (!isSurveyMode() || !state.width || !state.height) return;
+function loadSurvey(requestId) {
+  if (requestId !== state.surveyRequest || !isSurveyMode() || !state.width || !state.height) return;
   const key = chooseSurvey();
   const survey = SURVEYS[key];
-  const requestId = ++state.surveyRequest;
   const maxWidth = 1400;
   const width = Math.round(Math.min(maxWidth, Math.max(500, state.width * state.dpr)));
   const height = Math.round(width * state.height / state.width);
@@ -626,8 +628,6 @@ function loadSurvey() {
     dec: String(state.centerDec),
     format: "jpg",
   });
-  state.surveyReady = false;
-  surveyImage.classList.remove("visible");
   surveyBadge.hidden = false;
   surveySpinner.style.display = "block";
   surveyStatus.textContent = `Loading ${survey.name}…`;

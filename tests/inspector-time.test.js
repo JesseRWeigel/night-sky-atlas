@@ -108,3 +108,59 @@ test("changing the observer time refreshes the open Moon inspector before the ne
   ]);
   assert.equal(read("#objectName"), "Moon");
 });
+
+test("reframing or leaving deep survey cannot show imagery for the previous view", async (t) => {
+  const document = makeDocument();
+  let load;
+  for (const [name, value] of Object.entries({
+    document,
+    window: {
+      addEventListener() {},
+      clearTimeout() { load = null; },
+      setTimeout(callback) { load = callback; },
+    },
+    requestAnimationFrame() {},
+  })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => previous ? Object.defineProperty(globalThis, name, previous) : delete globalThis[name]);
+  }
+  await import("../src/app.js?survey-regression");
+  const $ = document.querySelector;
+  const image = $("#surveyImage");
+  const badge = $("#surveyBadge");
+  const status = $("#surveyStatus");
+  const search = $("#searchInput");
+  const results = $("#searchResults");
+  function frame(name, id) {
+    search.value = name;
+    search.dispatch("input");
+    assert.ok(results.innerHTML.includes(`data-id="${id}"`));
+    results.dispatch("click", { closest: () => ({ dataset: { id } }) });
+  }
+
+  frame("Moon", "planet-moon");
+  load();
+  const oldLoad = image.onload;
+  const oldError = image.onerror;
+
+  frame("Mars", "planet-mars");
+  oldLoad();
+  assert.equal(image.classList.contains("visible"), false, "ignore load during the debounce window");
+  oldError();
+  assert.equal(status.textContent, "Preparing deep-sky survey…", "ignore errors from retired images");
+
+  load();
+  const newestLoad = image.onload;
+  newestLoad();
+  assert.equal(image.classList.contains("visible"), true);
+
+  frame("Moon", "planet-moon");
+  assert.equal(image.classList.contains("visible"), false, "hide already-loaded imagery while changing targets");
+  load();
+  const delayedLoad = image.onload;
+  $("#resetView").dispatch("click");
+  delayedLoad();
+  assert.equal(image.classList.contains("visible"), false);
+  assert.equal(badge.hidden, true);
+});
