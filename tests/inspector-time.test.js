@@ -35,7 +35,12 @@ function makeDocument() {
         },
       },
       querySelector: document.querySelector,
-      setAttribute() {},
+      attributes: new Map(),
+      setAttribute(name, value) { this.attributes.set(name, value); },
+      focus() {
+        if (![...nodes.values()].some((node) => node.inert && node.contains(this))) document.activeElement = this;
+      },
+      contains(child) { return this === child || this.children.some((node) => node.contains(child)); },
       removeAttribute(name) { delete this[name]; },
       getContext: () => ({}),
       getBoundingClientRect: () => ({ width: 800, height: 600 }),
@@ -163,4 +168,47 @@ test("reframing or leaving deep survey cannot show imagery for the previous view
   delayedLoad();
   assert.equal(image.classList.contains("visible"), false);
   assert.equal(badge.hidden, true);
+});
+
+
+test("Tonight and search expose the drawer only while open and closing restores focus", async (t) => {
+  const document = makeDocument();
+  for (const [name, value] of Object.entries({
+    document,
+    window: { addEventListener() {}, clearTimeout() {}, setTimeout() {} },
+    requestAnimationFrame() {},
+  })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => previous ? Object.defineProperty(globalThis, name, previous) : delete globalThis[name]);
+  }
+  const $ = document.querySelector;
+  const drawer = $("#inspector");
+  const toggle = $("#tonightToggle");
+  const close = $("#closeInspector");
+  drawer.append(close);
+  await import("../src/app.js?drawer-accessibility");
+  assert.equal(drawer.inert, true);
+  toggle.focus();
+  close.focus();
+  assert.equal(document.activeElement, toggle, "a closed drawer must not take focus");
+
+  toggle.dispatch("click");
+  assert.equal(drawer.inert, false);
+  assert.equal(toggle.attributes.get("aria-expanded"), "true");
+  close.focus();
+  assert.equal(document.activeElement, close);
+  close.dispatch("click");
+  assert.equal(drawer.inert, true);
+  assert.equal(toggle.attributes.get("aria-expanded"), "false");
+  assert.equal(document.activeElement, toggle);
+
+  $("#searchInput").value = "Moon";
+  $("#searchInput").dispatch("input");
+  $("#searchResults").dispatch("click", {
+    closest: () => ({ dataset: { id: "planet-moon" } }),
+  });
+  assert.equal($("#objectName").textContent, "Moon");
+  assert.equal(drawer.inert, false, "search must re-enable drawer controls");
+  assert.equal(toggle.attributes.get("aria-expanded"), "true");
 });

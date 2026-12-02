@@ -88,3 +88,9 @@ test("atlas obtains optional storage once instead of reading a throwing browser 
   assert.match(app, /restoreSavedPlan\(state, loadPlan\(storage\)\)/);
   assert.doesNotMatch(app, /\blocalStorage\b/);
 });
+
+
+test("the offscreen details drawer cannot take focus before JavaScript starts", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /<aside id="inspector"[^>]*\binert(?:\s|>)/);
+});
