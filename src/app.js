@@ -687,8 +687,7 @@ function selectObject(object, shouldFocus = false) {
   state.selected = object;
   showInspector(object);
   closeMenus();
-  inspector.classList.add("open");
-  $("#tonightToggle").setAttribute("aria-expanded", "true");
+  setInspectorOpen(true);
 }
 
 function showTonightDrawer() {
@@ -696,14 +695,21 @@ function showTonightDrawer() {
   $("#objectInspector").hidden = true;
   $("#emptyInspector").hidden = false;
   updateTonightList();
-  inspector.classList.add("open");
-  $("#tonightToggle").setAttribute("aria-expanded", "true");
+  setInspectorOpen(true);
   closeMenus();
 }
 
+function setInspectorOpen(open) {
+  const toggle = $("#tonightToggle");
+  if (!open && inspector.contains(document.activeElement)) toggle.focus();
+  // The exit animation moves the drawer offscreen but does not hide its controls.
+  inspector.inert = !open;
+  inspector.classList.toggle("open", open);
+  toggle.setAttribute("aria-expanded", String(open));
+}
+
 function closeInspector() {
-  inspector.classList.remove("open");
-  $("#tonightToggle").setAttribute("aria-expanded", "false");
+  setInspectorOpen(false);
 }
 
 function commonsFileUrl(file) {
@@ -903,8 +909,7 @@ function onStateChanged(change) {
   if ((change.type === "target-framed" || change.type === "tour-advanced") && state.selected) {
     showInspector(state.selected);
     closeMenus();
-    inspector.classList.add("open");
-    $("#tonightToggle").setAttribute("aria-expanded", "true");
+    setInspectorOpen(true);
   }
   if (change.type === "plan-saved" || change.type === "plan-save-memory-only") {
     portablePlanUi.invalidateSavedPlan();
@@ -1234,11 +1239,9 @@ function init() {
   planUi.render();
   updatePlanCount();
   setPlanPanelOpen(state.planPanelOpen);
-  if (state.tour.active && state.selected) {
-    showInspector(state.selected);
-    inspector.classList.add("open");
-    $("#tonightToggle").setAttribute("aria-expanded", "true");
-  }
+  const showRestoredTarget = state.tour.active && Boolean(state.selected);
+  if (showRestoredTarget) showInspector(state.selected);
+  setInspectorOpen(showRestoredTarget);
   syncLocationControls();
   syncLayerControls();
   syncPlaybackControls();
