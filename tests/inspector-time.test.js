@@ -43,13 +43,14 @@ function makeDocument() {
       contains(child) { return this === child || this.children.some((node) => node.contains(child)); },
       removeAttribute(name) { delete this[name]; },
       getContext: () => ({}),
-      getBoundingClientRect: () => ({ width: 800, height: 600 }),
+      getBoundingClientRect: () => ({ width: 800, height: 600, left: 0, top: 0 }),
+      setPointerCapture() {},
       addEventListener(type, handler) {
         if (!listeners.has(type)) listeners.set(type, []);
         listeners.get(type).push(handler);
       },
-      dispatch(type, target = this) {
-        for (const handler of listeners.get(type) ?? []) handler({ target, currentTarget: this });
+      dispatch(type, target = this, fields = {}) {
+        for (const handler of listeners.get(type) ?? []) handler({ target, currentTarget: this, ...fields });
       },
       insertBefore(child, next) {
         child.remove();
@@ -211,4 +212,69 @@ test("Tonight and search expose the drawer only while open and closing restores 
   assert.equal($("#objectName").textContent, "Moon");
   assert.equal(drawer.inert, false, "search must re-enable drawer controls");
   assert.equal(toggle.attributes.get("aria-expanded"), "true");
+});
+
+
+test("a survey drag retires old imagery and refreshes its new field even when canceled", async (t) => {
+  const document = makeDocument();
+  let timer;
+  for (const [name, value] of Object.entries({
+    document,
+    window: {
+      addEventListener() {},
+      clearTimeout() { timer = null; },
+      setTimeout(callback) { timer = callback; },
+    },
+    requestAnimationFrame() {},
+  })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => previous ? Object.defineProperty(globalThis, name, previous) : delete globalThis[name]);
+  }
+  await import("../src/app.js?survey-pointer");
+  const $ = document.querySelector;
+  const canvas = $("#skyCanvas");
+  const image = $("#surveyImage");
+  const search = $("#searchInput");
+  search.value = "Moon";
+  search.dispatch("input");
+  $("#searchResults").dispatch("click", { closest: () => ({ dataset: { id: "planet-moon" } }) });
+  const flush = () => {
+    assert.equal(typeof timer, "function", "survey refresh must be scheduled");
+    const callback = timer;
+    timer = null;
+    callback();
+  };
+  flush();
+  const originalRa = new URL(image.src).searchParams.get("ra");
+  const previousLoad = image.onload;
+  previousLoad();
+  const pointer = (type, pointerId, clientX) => canvas.dispatch(type, canvas, {
+    pointerId, clientX, clientY: 150, button: 0,
+  });
+
+  pointer("pointerdown", 1, 100);
+  pointer("pointermove", 1, 102);
+  assert.equal(image.classList.contains("visible"), true, "tap jitter does not shift the field");
+  assert.equal(timer, null);
+  pointer("pointermove", 1, 130);
+  assert.equal(image.classList.contains("visible"), false, "dragging immediately retires the old field");
+  previousLoad();
+  assert.equal(image.classList.contains("visible"), false, "a late load cannot restore the old field");
+  const afterMove = timer;
+
+  pointer("pointerdown", 2, 400);
+  pointer("pointermove", 2, 500);
+  pointer("pointercancel", 2, 500);
+  assert.equal(timer, afterMove, "another touch cannot move or cancel the active drag");
+  pointer("pointermove", 1, 170);
+  assert.notEqual(timer, afterMove, "the original pointer can still move the field");
+  pointer("pointercancel", 1, 170);
+
+  flush();
+  assert.notEqual(new URL(image.src).searchParams.get("ra"), originalRa);
+  image.onload();
+  assert.equal(image.classList.contains("visible"), true);
+  pointer("pointermove", 1, 185);
+  assert.equal(timer, null, "the canceled drag no longer moves the field");
 });

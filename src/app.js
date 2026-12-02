@@ -1131,8 +1131,9 @@ function bindControls() {
     setFov(state.fov * Math.exp(event.deltaY * .0014), event.offsetX, event.offsetY);
   }, { passive: false });
   canvas.addEventListener("pointerdown", (event) => {
+    if (state.dragging || event.button !== 0) return;
     canvas.setPointerCapture(event.pointerId);
-    state.dragging = { x: event.clientX, y: event.clientY, centerAz: state.centerAz, centerAlt: state.centerAlt, centerRa: state.centerRa, centerDec: state.centerDec };
+    state.dragging = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, centerAz: state.centerAz, centerAlt: state.centerAlt, centerRa: state.centerRa, centerDec: state.centerDec };
     state.moved = false;
   });
   canvas.addEventListener("pointermove", (event) => {
@@ -1145,13 +1146,20 @@ function bindControls() {
       canvas.style.cursor = hit ? "pointer" : "grab";
       return;
     }
+    if (event.pointerId !== state.dragging.pointerId) return;
     const dx = event.clientX - state.dragging.x;
     const dy = event.clientY - state.dragging.y;
-    if (Math.hypot(dx, dy) > 3) state.moved = true;
+    if (!state.moved && Math.hypot(dx, dy) <= 3) return;
+    state.moved = true;
     if (isSurveyMode()) {
       const scale = state.fov / state.width;
-      state.centerRa = norm360(state.dragging.centerRa + dx * scale / Math.max(.15, Math.cos(state.dragging.centerDec * Math.PI / 180)));
-      state.centerDec = clamp(state.dragging.centerDec - dy * scale, -89.5, 89.5);
+      const ra = norm360(state.dragging.centerRa + dx * scale / Math.max(.15, Math.cos(state.dragging.centerDec * Math.PI / 180)));
+      const dec = clamp(state.dragging.centerDec - dy * scale, -89.5, 89.5);
+      if (ra !== state.centerRa || dec !== state.centerDec) {
+        state.centerRa = ra;
+        state.centerDec = dec;
+        scheduleSurvey();
+      }
     } else {
       const scale = state.fov / Math.max(state.width, state.height);
       state.centerAz = norm360(state.dragging.centerAz - dx * scale / Math.max(.18, Math.cos(state.dragging.centerAlt * Math.PI / 180)));
@@ -1159,9 +1167,8 @@ function bindControls() {
     }
   });
   canvas.addEventListener("pointerup", (event) => {
-    if (!state.dragging) return;
-    if (state.moved) scheduleSurvey();
-    else {
+    if (!state.dragging || event.pointerId !== state.dragging.pointerId) return;
+    if (!state.moved) {
       const rect = canvas.getBoundingClientRect();
       const x = event.clientX - rect.left;
       const y = event.clientY - rect.top;
@@ -1170,7 +1177,11 @@ function bindControls() {
     }
     state.dragging = null;
   });
-  canvas.addEventListener("pointercancel", () => { state.dragging = null; });
+  const cancelDrag = (event) => {
+    if (event.pointerId === state.dragging?.pointerId) state.dragging = null;
+  };
+  canvas.addEventListener("pointercancel", cancelDrag);
+  canvas.addEventListener("lostpointercapture", cancelDrag);
 
   document.addEventListener("keydown", (event) => {
     const shortcut = skyShortcut(event, canvas);
