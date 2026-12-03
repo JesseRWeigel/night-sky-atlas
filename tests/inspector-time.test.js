@@ -323,3 +323,42 @@ test("Escape from a focused search result returns to the input without reopening
   input.focus();
   assert.equal(results.hidden, false, "normal focus still opens matching results");
 });
+
+test("activating a search result with the keyboard focuses the opened object details", async (t) => {
+  const document = makeDocument();
+  for (const [name, value] of Object.entries({
+    document,
+    window: { addEventListener() {}, clearTimeout() {}, setTimeout() {} },
+    requestAnimationFrame() {},
+  })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => previous ? Object.defineProperty(globalThis, name, previous) : delete globalThis[name]);
+  }
+  await import("../src/app.js?search-keyboard-selection");
+  const $ = document.querySelector;
+  const input = $("#searchInput");
+  const results = $("#searchResults");
+  const heading = $("#objectName");
+  $("#inspector").append(heading);
+
+  function activate(name, id, detail) {
+    input.value = name;
+    input.focus();
+    const result = document.createElement("button");
+    result.dataset.id = id;
+    result.closest = () => result;
+    results.replaceChildren(result);
+    result.focus();
+    assert.match(results.innerHTML, new RegExp(id));
+    results.dispatch("click", result, { detail });
+    assert.equal(results.hidden, true);
+    assert.equal(heading.textContent, name);
+    assert.equal($("#inspector").inert, false);
+  }
+
+  activate("Moon", "planet-moon", 0);
+  assert.equal(document.activeElement, heading);
+  activate("Mars", "planet-mars", 1);
+  assert.notEqual(document.activeElement, heading, "pointer activation does not jump focus");
+});
