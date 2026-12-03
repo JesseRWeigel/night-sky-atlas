@@ -99,3 +99,8 @@ test("the object heading accepts search focus without adding a tab stop", async 
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   assert.match(html, /<h1 id="objectName"[^>]*\btabindex="-1"[^>]*>/);
 });
+
+test("the offscreen observing plan is inert before JavaScript starts", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /<aside id="planRail"[^>]*\binert(?:\s|>)/);
+});

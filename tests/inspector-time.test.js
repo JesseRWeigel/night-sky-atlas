@@ -39,6 +39,7 @@ function makeDocument() {
       querySelector: document.querySelector,
       attributes: new Map(),
       setAttribute(name, value) { this.attributes.set(name, value); },
+      getAttribute(name) { return this.attributes.get(name) ?? null; },
       focus() {
         if (document.activeElement === this ||
             [...nodes.values()].some((node) => node.inert && node.contains(this))) return;
@@ -361,4 +362,53 @@ test("activating a search result with the keyboard focuses the opened object det
   assert.equal(document.activeElement, heading);
   activate("Mars", "planet-mars", 1);
   assert.notEqual(document.activeElement, heading, "pointer activation does not jump focus");
+});
+
+test("the observing plan stops accepting focus immediately when closed", async (t) => {
+  const document = makeDocument();
+  for (const [name, value] of Object.entries({
+    document,
+    window: { addEventListener() {}, clearTimeout() {}, setTimeout() {} },
+    requestAnimationFrame() {},
+    setTimeout() {},
+  })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => previous ? Object.defineProperty(globalThis, name, previous) : delete globalThis[name]);
+  }
+  await import("../src/app.js?plan-close-focus");
+  const $ = document.querySelector;
+  const rail = $("#planRail");
+  const toggle = $("#planToggle");
+  const close = $("#closePlan");
+  for (const selector of ["#searchResults", "#layersPanel", "#locationPanel", "#aboutPanel"]) $(selector).hidden = true;
+  rail.append(close);
+
+  assert.equal(rail.inert, true);
+  close.focus();
+  assert.equal(document.activeElement, null);
+
+  toggle.dispatch("click");
+  assert.equal(rail.inert, false);
+  close.focus();
+  assert.equal(document.activeElement, close);
+  close.dispatch("click");
+  assert.equal(document.activeElement, toggle);
+  assert.equal(rail.inert, true);
+  close.focus();
+  assert.equal(document.activeElement, toggle, "focus cannot re-enter during the exit animation");
+
+  toggle.dispatch("click");
+  close.focus();
+  const escape = Object.assign(new Event("keydown", { cancelable: true }), { key: "Escape" });
+  document.dispatchEvent(escape);
+  assert.equal(escape.defaultPrevented, true);
+  assert.equal(document.activeElement, toggle);
+  assert.equal(rail.inert, true);
+
+  toggle.dispatch("click");
+  close.focus();
+  toggle.dispatch("click");
+  assert.equal(document.activeElement, toggle, "programmatic toggle close also returns focus");
+  assert.equal(rail.inert, true);
 });

@@ -871,11 +871,18 @@ function updatePlanCount() {
 }
 
 function setPlanPanelOpen(open) {
-  if (!open) portablePlanUi.close();
+  const rail = $("#planRail");
+  const toggle = $("#planToggle");
+  if (!open) {
+    if (rail.contains(document.activeElement)) toggle.focus();
+    portablePlanUi.close();
+  }
   state.planPanelOpen = open;
-  $("#planRail").classList.toggle("open", open);
-  $("#planRail").setAttribute("aria-hidden", String(!open));
-  $("#planToggle").setAttribute("aria-expanded", String(open));
+  // Visibility is delayed until the slide-out animation completes.
+  rail.inert = !open;
+  rail.classList.toggle("open", open);
+  rail.setAttribute("aria-hidden", String(!open));
+  toggle.setAttribute("aria-expanded", String(open));
 }
 
 const locationRequest = createLocationRequest({
