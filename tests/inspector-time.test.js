@@ -6,10 +6,12 @@ import { equatorialToHorizontal, formatDec, formatRa, solarSystemPositions } fro
 // animation, canvas drawing, storage, geolocation, or external image requests.
 function makeDocument() {
   const nodes = new Map();
+  const listeners = new EventTarget();
   const document = {
     activeElement: null,
     createElement,
-    addEventListener() {},
+    addEventListener: listeners.addEventListener.bind(listeners),
+    dispatchEvent: listeners.dispatchEvent.bind(listeners),
     querySelector(selector) {
       if (!nodes.has(selector)) nodes.set(selector, createElement());
       return nodes.get(selector);
@@ -38,7 +40,10 @@ function makeDocument() {
       attributes: new Map(),
       setAttribute(name, value) { this.attributes.set(name, value); },
       focus() {
-        if (![...nodes.values()].some((node) => node.inert && node.contains(this))) document.activeElement = this;
+        if (document.activeElement === this ||
+            [...nodes.values()].some((node) => node.inert && node.contains(this))) return;
+        document.activeElement = this;
+        this.dispatch("focus");
       },
       contains(child) { return this === child || this.children.some((node) => node.contains(child)); },
       removeAttribute(name) { delete this[name]; },
@@ -277,4 +282,44 @@ test("a survey drag retires old imagery and refreshes its new field even when ca
   assert.equal(image.classList.contains("visible"), true);
   pointer("pointermove", 1, 185);
   assert.equal(timer, null, "the canceled drag no longer moves the field");
+});
+
+test("Escape from a focused search result returns to the input without reopening results", async (t) => {
+  const document = makeDocument();
+  for (const [name, value] of Object.entries({
+    document,
+    window: { addEventListener() {}, clearTimeout() {}, setTimeout() {} },
+    requestAnimationFrame() {},
+  })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => previous ? Object.defineProperty(globalThis, name, previous) : delete globalThis[name]);
+  }
+  await import("../src/app.js?search-escape");
+  const $ = document.querySelector;
+  const input = $("#searchInput");
+  const results = $("#searchResults");
+  input.value = "Moon";
+  input.focus();
+  assert.equal(results.hidden, false);
+  assert.match(results.innerHTML, /planet-moon/);
+  const result = document.createElement("button");
+  results.append(result);
+  result.focus();
+  assert.equal(document.activeElement, result);
+
+  const escape = Object.assign(new Event("keydown", { cancelable: true }), { key: "Escape" });
+  document.dispatchEvent(escape);
+  assert.equal(escape.defaultPrevented, true);
+  assert.equal(document.activeElement, input);
+  assert.equal(results.hidden, true);
+  assert.equal(input.value, "Moon");
+
+  input.value = "Mars";
+  input.dispatch("input");
+  assert.equal(results.hidden, false);
+  assert.match(results.innerHTML, /planet-mars/);
+  $("#tonightToggle").focus();
+  input.focus();
+  assert.equal(results.hidden, false, "normal focus still opens matching results");
 });

@@ -1005,8 +1005,9 @@ function closeTopmostOverlay() {
     return true;
   }
   if (!$("#searchResults").hidden) {
-    closeMenus();
+    // Focusing the input renders suggestions, so dismiss them after restoring focus.
     $("#searchInput").focus();
+    closeMenus();
     return true;
   }
   for (const [panel, button] of [[$("#layersPanel"), $("#layersToggle")], [$("#locationPanel"), $("#locationToggle")], [$("#aboutPanel"), $("#aboutToggle")]]) {
