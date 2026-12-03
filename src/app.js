@@ -1110,7 +1110,13 @@ function bindControls() {
     const button = event.target.closest("[data-id]");
     if (!button) return;
     const object = objectById(button.dataset.id);
-    if (object) { runUiAction(() => focusObject(object)); $("#searchInput").value = object.name; }
+    if (!object) return;
+    const result = runUiAction(() => focusObject(object));
+    if (result?.ok === false) return;
+    $("#searchInput").value = object.name;
+    // Keyboard and assistive activation hide the focused result. Continue
+    // from the selected object's heading without moving focus for pointer clicks.
+    if (event.detail === 0) $("#objectName").focus();
   });
   $("#tonightList").addEventListener("click", (event) => {
     const button = event.target.closest("[data-id]");
