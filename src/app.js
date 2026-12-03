@@ -1088,11 +1088,14 @@ function bindControls() {
       syncPlaybackControls();
     }
   });
-  speedSelect.addEventListener("change", () => { state.timeRate = Number(speedSelect.value); state.playing = true; $("#playIcon").textContent = "Ⅱ"; });
+  speedSelect.addEventListener("change", () => {
+    state.timeRate = Number(speedSelect.value);
+    state.playing = true;
+    syncPlaybackControls();
+  });
   $("#playToggle").addEventListener("click", () => {
     state.playing = !state.playing;
-    $("#playIcon").textContent = state.playing ? "Ⅱ" : "▶";
-    $("#playToggle").setAttribute("aria-label", state.playing ? "Pause time" : "Resume time");
+    syncPlaybackControls();
   });
   const stepAmount = () => Math.max(3600, Math.min(Math.abs(state.timeRate), 31557600));
   const stepTime = (direction) => {

@@ -412,3 +412,34 @@ test("the observing plan stops accepting focus immediately when closed", async (
   assert.equal(document.activeElement, toggle, "programmatic toggle close also returns focus");
   assert.equal(rail.inert, true);
 });
+
+test("choosing a new time rate keeps the playback button's action in sync", async (t) => {
+  const document = makeDocument();
+  for (const [name, value] of Object.entries({
+    document,
+    window: { addEventListener() {}, clearTimeout() {}, setTimeout() {} },
+    requestAnimationFrame() {},
+  })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => previous ? Object.defineProperty(globalThis, name, previous) : delete globalThis[name]);
+  }
+  await import("../src/app.js?playback-rate");
+  const $ = document.querySelector;
+  const toggle = $("#playToggle");
+  const rate = $("#speedSelect");
+  function readControls() {
+    return [toggle.getAttribute("aria-label"), $("#playIcon").textContent, rate.value];
+  }
+  assert.deepEqual(readControls(), ["Pause time", "Ⅱ", "1"]);
+  toggle.dispatch("click");
+  assert.deepEqual(readControls(), ["Resume time", "▶", "1"]);
+
+  rate.value = "-3600";
+  rate.dispatch("change");
+  assert.deepEqual(readControls(), ["Pause time", "Ⅱ", "-3600"]);
+  toggle.dispatch("click");
+  assert.deepEqual(readControls(), ["Resume time", "▶", "-3600"]);
+  $("#nowButton").dispatch("click");
+  assert.deepEqual(readControls(), ["Pause time", "Ⅱ", "1"]);
+});
