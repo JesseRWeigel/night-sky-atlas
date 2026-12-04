@@ -443,3 +443,36 @@ test("choosing a new time rate keeps the playback button's action in sync", asyn
   $("#nowButton").dispatch("click");
   assert.deepEqual(readControls(), ["Pause time", "Ⅱ", "1"]);
 });
+
+test("closing location or about controls returns keyboard focus to the opener", async (t) => {
+  const document = makeDocument();
+  for (const [name, value] of Object.entries({
+    document,
+    window: { addEventListener() {}, clearTimeout() {}, setTimeout() {} },
+    requestAnimationFrame() {},
+  })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => previous ? Object.defineProperty(globalThis, name, previous) : delete globalThis[name]);
+  }
+  await import("../src/app.js?popover-close-focus");
+  const $ = document.querySelector;
+  for (const [panel, toggle, close] of [
+    [$("#locationPanel"), $("#locationToggle"), $("#closeLocation")],
+    [$("#aboutPanel"), $("#aboutToggle"), $("#closeAbout")],
+  ]) {
+    panel.hidden = true;
+    panel.append(close);
+    toggle.focus();
+    toggle.dispatch("click", toggle, { stopPropagation() {} });
+    assert.equal(panel.hidden, false);
+    assert.equal(toggle.getAttribute("aria-expanded"), "true");
+
+    close.focus();
+    assert.equal(document.activeElement, close);
+    close.dispatch("click");
+    assert.equal(panel.hidden, true);
+    assert.equal(toggle.getAttribute("aria-expanded"), "false");
+    assert.ok(document.activeElement === toggle, "focus returns to the control that opened the panel");
+  }
+});

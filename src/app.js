@@ -1047,8 +1047,12 @@ function bindControls() {
   $("#layersToggle").addEventListener("click", (event) => { event.stopPropagation(); togglePanel($("#layersPanel"), event.currentTarget); });
   $("#locationToggle").addEventListener("click", (event) => { event.stopPropagation(); togglePanel($("#locationPanel"), event.currentTarget); });
   $("#aboutToggle").addEventListener("click", (event) => { event.stopPropagation(); togglePanel($("#aboutPanel"), event.currentTarget); });
-  $("#closeLocation").addEventListener("click", closeMenus);
-  $("#closeAbout").addEventListener("click", closeMenus);
+  for (const [closeId, toggleId] of [["#closeLocation", "#locationToggle"], ["#closeAbout", "#aboutToggle"]]) {
+    $(closeId).addEventListener("click", () => {
+      closeMenus();
+      $(toggleId).focus();
+    });
+  }
   $("#closeInspector").addEventListener("click", closeInspector);
   $("#tonightToggle").addEventListener("click", () => {
     if (inspector.classList.contains("open") && !state.selected) closeInspector();
