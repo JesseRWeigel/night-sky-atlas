@@ -1151,9 +1151,15 @@ function bindControls() {
     event.preventDefault();
     setFov(state.fov * Math.exp(event.deltaY * .0014), event.offsetX, event.offsetY);
   }, { passive: false });
+  const clearHover = () => {
+    state.hover = null;
+    canvas.style.cursor = "grab";
+  };
+  canvas.addEventListener("pointerleave", clearHover);
   canvas.addEventListener("pointerdown", (event) => {
     if (state.dragging || event.button !== 0) return;
     canvas.setPointerCapture(event.pointerId);
+    clearHover();
     state.dragging = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, centerAz: state.centerAz, centerAlt: state.centerAlt, centerRa: state.centerRa, centerDec: state.centerDec };
     state.moved = false;
   });

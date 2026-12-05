@@ -476,3 +476,52 @@ test("closing location or about controls returns keyboard focus to the opener", 
     assert.ok(document.activeElement === toggle, "focus returns to the control that opened the panel");
   }
 });
+
+test("the canvas clears its hover ring when a pointer leaves or starts a drag", async (t) => {
+  const document = makeDocument();
+  const canvas = document.querySelector("#skyCanvas");
+  let frame;
+  let hoverStrokes = 0;
+  const context = new Proxy({
+    createRadialGradient: () => ({ addColorStop() {} }),
+    measureText: () => ({ width: 25 }),
+    stroke() {
+      if (this.strokeStyle === "rgba(169,223,250,.8)") hoverStrokes += 1;
+    },
+  }, { get: (object, key) => object[key] ?? (() => {}) });
+  canvas.getContext = () => context;
+  for (const [name, value] of Object.entries({
+    document,
+    window: { addEventListener() {}, clearTimeout() {}, setTimeout() {} },
+    requestAnimationFrame(callback) { frame = callback; },
+  })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => previous ? Object.defineProperty(globalThis, name, previous) : delete globalThis[name]);
+  }
+  await import("../src/app.js?canvas-hover-regression");
+  const $ = document.querySelector;
+  $("#searchResults").dispatch("click", { closest: () => ({ dataset: { id: "planet-moon" } }) });
+  const draw = () => {
+    hoverStrokes = 0;
+    frame(performance.now());
+    return hoverStrokes;
+  };
+  const send = (type) => canvas.dispatch(type, canvas, {
+    pointerId: 1, clientX: 400, clientY: 300, button: 0,
+  });
+  assert.equal(draw(), 0);
+  send("pointermove");
+  assert.equal(draw(), 1, "hovering the centered Moon draws a ring");
+  assert.equal(canvas.style.cursor, "pointer");
+  send("pointerleave");
+  assert.equal(draw(), 0, "leaving the canvas removes the stale ring");
+  assert.equal(canvas.style.cursor, "grab");
+  send("pointermove");
+  assert.equal(draw(), 1);
+  send("pointerdown");
+  assert.equal(draw(), 0, "captured drags must not keep the previous hover ring");
+  assert.equal(canvas.style.cursor, "grab");
+  send("pointerup");
+  assert.equal($("#objectName").textContent, "Moon", "a click still selects the hit");
+});
