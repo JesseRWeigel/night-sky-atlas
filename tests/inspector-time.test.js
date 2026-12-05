@@ -325,6 +325,51 @@ test("Escape from a focused search result returns to the input without reopening
   assert.equal(results.hidden, false, "normal focus still opens matching results");
 });
 
+test("Escape dismisses focused search suggestions before the open object inspector", async (t) => {
+  const document = makeDocument();
+  for (const [name, value] of Object.entries({
+    document,
+    window: { addEventListener() {}, clearTimeout() {}, setTimeout() {} },
+    requestAnimationFrame() {},
+  })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => previous ? Object.defineProperty(globalThis, name, previous) : delete globalThis[name]);
+  }
+  await import("../src/app.js?search-inspector-escape");
+  const $ = document.querySelector;
+  const input = $("#searchInput");
+  const results = $("#searchResults");
+  const inspector = $("#inspector");
+  input.value = "Moon";
+  input.focus();
+  results.dispatch("click", { closest: () => ({ dataset: { id: "planet-moon" } }) });
+  assert.equal(inspector.classList.contains("open"), true);
+  input.value = "Mars";
+  input.dispatch("input");
+  const result = document.createElement("button");
+  results.append(result);
+  result.focus();
+
+  const escape = () => {
+    const event = Object.assign(new Event("keydown", { cancelable: true }), { key: "Escape" });
+    document.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  assert.equal(document.activeElement, result);
+  assert.equal(results.hidden, false);
+  assert.equal(inspector.classList.contains("open"), true);
+  assert.equal(escape(), true);
+  assert.equal(inspector.classList.contains("open"), true, "search Escape must preserve the open inspector");
+  assert.equal(document.activeElement, input);
+  assert.equal(results.hidden, true);
+  assert.equal(input.value, "Mars");
+
+  assert.equal(escape(), true);
+  assert.equal(document.activeElement, $("#tonightToggle"));
+  assert.equal(inspector.classList.contains("open"), false);
+});
+
 test("activating a search result with the keyboard focuses the opened object details", async (t) => {
   const document = makeDocument();
   for (const [name, value] of Object.entries({
