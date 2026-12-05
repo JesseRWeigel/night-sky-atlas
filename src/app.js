@@ -1006,17 +1006,25 @@ function closeMenus(except = null) {
 }
 
 function closeTopmostOverlay() {
+  const searchInput = $("#searchInput");
+  const searchResults = $("#searchResults");
+  const focused = document.activeElement;
+  const dismissSearch = () => {
+    // Focusing the input renders suggestions, so hide them after restoring focus.
+    searchInput.focus();
+    closeMenus();
+    return true;
+  };
+  // Search can be opened on top of an already-open inspector. Respect focus.
+  if (!searchResults.hidden && (focused === searchInput || searchResults.contains(focused))) {
+    return dismissSearch();
+  }
   if (inspector.classList.contains("open")) {
     closeInspector();
     $("#tonightToggle").focus();
     return true;
   }
-  if (!$("#searchResults").hidden) {
-    // Focusing the input renders suggestions, so dismiss them after restoring focus.
-    $("#searchInput").focus();
-    closeMenus();
-    return true;
-  }
+  if (!searchResults.hidden) return dismissSearch();
   for (const [panel, button] of [[$("#layersPanel"), $("#layersToggle")], [$("#locationPanel"), $("#locationToggle")], [$("#aboutPanel"), $("#aboutToggle")]]) {
     if (panel.hidden) continue;
     closeMenus();
