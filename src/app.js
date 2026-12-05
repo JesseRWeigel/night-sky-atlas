@@ -1134,7 +1134,12 @@ function bindControls() {
   });
   $("#tonightList").addEventListener("click", (event) => {
     const button = event.target.closest("[data-id]");
-    if (button) runUiAction(() => focusObject(objectById(button.dataset.id)));
+    if (!button) return;
+    const object = objectById(button.dataset.id);
+    if (!object) return;
+    const result = runUiAction(() => focusObject(object));
+    // Opening the details hides the focused suggestion, just like search.
+    if (event.detail === 0 && result?.ok !== false) $("#objectName").focus();
   });
   $("#focusObject").addEventListener("click", () => runUiAction(() => focusObject(state.selected)));
   $("#addObjectToPlan").addEventListener("click", () => runUiAction(() => {
