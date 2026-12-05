@@ -611,3 +611,56 @@ test("keyboard selection moves from a Tonight suggestion to the object heading",
   const pointerResult = activate(1);
   assert.equal(document.activeElement, pointerResult, "pointer activation does not jump focus");
 });
+
+test("the live sky readout only writes labels when they change", async (t) => {
+  const document = makeDocument();
+  const $ = document.querySelector;
+  const canvas = $("#skyCanvas");
+  canvas.getContext = () => new Proxy({
+    createRadialGradient: () => ({ addColorStop() {} }),
+    measureText: () => ({ width: 25 }),
+  }, { get: (object, key) => object[key] ?? (() => {}) });
+  const writes = [];
+  for (const [selector, field] of [
+    ["#viewMode", "textContent"], ["#viewDirection", "textContent"],
+    ["#skyConditionLabel", "textContent"], ["#skyCondition", "innerHTML"],
+  ]) {
+    let label = $(selector)[field];
+    Object.defineProperty($(selector), field, {
+      get: () => label,
+      set(value) { label = value; writes.push([selector, value]); },
+    });
+  }
+  let frame;
+  for (const [name, value] of Object.entries({
+    document,
+    window: { addEventListener() {}, clearTimeout() {}, setTimeout() {} },
+    requestAnimationFrame(callback) { frame = callback; },
+  })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => previous ? Object.defineProperty(globalThis, name, previous) : delete globalThis[name]);
+  }
+  await import("../src/app.js?readout-live-region");
+  $("#playToggle").dispatch("click");
+
+  const changeTime = (value) => {
+    $("#dateTimeInput").value = value;
+    $("#dateTimeInput").dispatch("change");
+  };
+  changeTime("2026-12-05T04:00");
+  frame(performance.now());
+  writes.length = 0;
+  frame(performance.now());
+  assert.deepEqual(writes, [], "a repeated frame does not churn the live region");
+
+  $("#zoomIn").dispatch("click");
+  frame(performance.now());
+  assert.deepEqual(writes.map(([selector]) => selector), ["#viewDirection"]);
+  writes.length = 0;
+
+  changeTime("2026-12-05T17:00");
+  frame(performance.now());
+  assert.deepEqual(writes, [["#skyConditionLabel", "Daylight"]]);
+  assert.equal($("#skyCondition").classList.contains("day"), true);
+});

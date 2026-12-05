@@ -562,20 +562,24 @@ function cardinal(az) {
   return directions[Math.round(norm360(az) / 45) % 8];
 }
 
+function setReadoutText(selector, label) {
+  const node = $(selector);
+  if (node && node.textContent !== label) node.textContent = label;
+}
+
 function updateReadout(sunAltitude) {
-  $("#viewMode").textContent = isSurveyMode() ? "DEEP SURVEY" : "LOCAL SKY";
+  const survey = isSurveyMode();
   const center = currentCenterEquatorial();
-  $("#viewDirection").textContent = isSurveyMode()
+  setReadoutText("#viewMode", survey ? "DEEP SURVEY" : "LOCAL SKY");
+  setReadoutText("#viewDirection", survey
     ? `${formatRa(center.ra)} · ${formatDec(center.dec)} · ${formatFov(state.fov)} field`
-    : `${state.centerAlt > 83 ? "Zenith" : `${cardinal(state.centerAz)} · ${Math.round(state.centerAlt)}° high`} · ${formatFov(state.fov)} field`;
+    : `${state.centerAlt > 83 ? "Zenith" : `${cardinal(state.centerAz)} · ${Math.round(state.centerAlt)}° high`} · ${formatFov(state.fov)} field`);
+  const day = sunAltitude > -6;
   const condition = $("#skyCondition");
-  if (sunAltitude > -6) {
-    condition.classList.add("day");
-    condition.innerHTML = `<i></i>${sunAltitude > 0 ? "Daylight" : "Civil twilight"}`;
-  } else {
-    condition.classList.remove("day");
-    condition.innerHTML = `<i></i>${sunAltitude > -18 ? "Astronomical twilight" : "Night sky"}`;
-  }
+  if (condition.classList.contains("day") !== day) condition.classList.toggle("day", day);
+  setReadoutText("#skyConditionLabel", day
+    ? (sunAltitude > 0 ? "Daylight" : "Civil twilight")
+    : (sunAltitude > -18 ? "Astronomical twilight" : "Night sky"));
   const zoomFraction = clamp(Math.log(180 / state.fov) / Math.log(180 / .05), 0, 1);
   $("#zoomTrackFill").style.width = `${zoomFraction * 100}%`;
   $("#zoomTrackFill").style.height = "100%";
