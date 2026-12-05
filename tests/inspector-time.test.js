@@ -525,3 +525,44 @@ test("the canvas clears its hover ring when a pointer leaves or starts a drag", 
   send("pointerup");
   assert.equal($("#objectName").textContent, "Moon", "a click still selects the hit");
 });
+
+test("keyboard selection moves from a Tonight suggestion to the object heading", async (t) => {
+  const document = makeDocument();
+  for (const [name, value] of Object.entries({
+    document,
+    window: { addEventListener() {}, clearTimeout() {}, setTimeout() {} },
+    requestAnimationFrame() {},
+  })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => previous ? Object.defineProperty(globalThis, name, previous) : delete globalThis[name]);
+  }
+  await import("../src/app.js?tonight-keyboard-selection");
+  const $ = document.querySelector;
+  const heading = $("#objectName");
+  const empty = $("#emptyInspector");
+  const list = $("#tonightList");
+  $("#inspector").append(empty, heading);
+  empty.append(list);
+  $("#dateTimeInput").value = "2026-12-05T04:00";
+  $("#dateTimeInput").dispatch("change");
+
+  function activate(detail) {
+    $("#tonightToggle").dispatch("click");
+    assert.equal(empty.hidden, false);
+    const result = list.children[1];
+    assert.ok(result?.dataset.id, "the Tonight drawer must have a real suggestion");
+    result.closest = () => result;
+    result.focus();
+    assert.equal(document.activeElement, result);
+    list.dispatch("click", result, { detail });
+    assert.equal(empty.hidden, true);
+    assert.equal(heading.textContent, result.children[0].children[0].textContent);
+    return result;
+  }
+
+  activate(0);
+  assert.ok(document.activeElement === heading, "keyboard focus should move to the opened heading");
+  const pointerResult = activate(1);
+  assert.equal(document.activeElement, pointerResult, "pointer activation does not jump focus");
+});
