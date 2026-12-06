@@ -268,7 +268,29 @@ export function mountPlanUi({
       render();
     }
   };
-  root.addEventListener("input", (event) => updateField(event, ["title", "notes"]));
+  const textFields = ["title", "notes"];
+  let composingField = null;
+  root.addEventListener("compositionstart", (event) => {
+    const field = event.target.closest("[data-field]");
+    if (textFields.includes(field?.dataset.field)) composingField = field;
+  });
+  root.addEventListener("input", (event) => {
+    if (event.isComposing || event.target === composingField) return;
+    updateField(event, textFields);
+  });
+  root.addEventListener("compositionend", (event) => {
+    const field = event.target.closest("[data-field]");
+    const name = field?.dataset.field;
+    if (!textFields.includes(name)) return;
+    composingField = null;
+    // A plan update replaces the form. Let a trailing committed input event
+    // run first; otherwise commit once if the same field is still mounted.
+    setTimeout(() => {
+      if (composingField === field || root.querySelector(`[data-field="${name}"]`) !== field ||
+          getSnapshot().preview?.[name] === field.value) return;
+      updateField(event, textFields);
+    }, 0);
+  });
   root.addEventListener("change", (event) => updateField(event, ["audience", "durationMinutes"]));
   root.addEventListener("submit", (event) => event.preventDefault());
 
