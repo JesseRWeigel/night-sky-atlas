@@ -553,3 +553,51 @@ test("planner keeps keyboard focus on a reordered target, even at the move bound
   ui.render();
   assert.equal(document.activeElement, outside);
 });
+
+test("planner keeps the original title input during composition and commits it once", async () => {
+  const document = new FakeEventTarget();
+  const root = new ReplacingPlanRoot(document);
+  const toggle = new FakeEventTarget(document);
+  const status = new FakeEventTarget(document);
+  const snapshot = {
+    preview: { id: "preview-1", title: "Old title", audience: "general", durationMinutes: 30, notes: "", targets: [] },
+  };
+  const committed = [];
+  const ui = mountPlanUi({
+    root, toggle, status, getSnapshot: () => snapshot,
+    actions: { updatePlan(update) {
+      committed.push(update);
+      Object.assign(snapshot.preview, update);
+      ui.render();
+    } },
+  });
+  ui.render();
+
+  const getTitle = () => root.querySelector('[data-field="title"]');
+  for (const [title, hasTrailingInput] of [["月", true], ["望遠鏡", false]]) {
+    const field = getTitle();
+    const before = committed.length;
+    field.focus();
+    root.dispatch("compositionstart", { target: field });
+    field.value = "つき";
+    root.dispatch("input", { target: field, isComposing: true });
+    // Some event sequences expose composition through lifecycle only.
+    root.dispatch("input", { target: field });
+    assert.equal(getTitle(), field);
+    assert.equal(document.activeElement, field);
+    assert.equal(committed.length, before);
+
+    field.value = title;
+    field.selectionStart = title.length;
+    field.selectionEnd = title.length;
+    root.dispatch("compositionend", { target: field });
+    await Promise.resolve();
+    assert.equal(getTitle(), field, "the end event must not destroy the field before trailing input");
+    if (hasTrailingInput) root.dispatch("input", { target: field, isComposing: false });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.deepEqual(committed.slice(before), [{ title }]);
+    assert.equal(getTitle().value, title);
+    assert.equal(document.activeElement, getTitle());
+    assert.equal(getTitle().selectionStart, title.length);
+  }
+});
