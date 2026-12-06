@@ -1023,19 +1023,22 @@ function closeTopmostOverlay() {
   if (!searchResults.hidden && (focused === searchInput || searchResults.contains(focused))) {
     return dismissSearch();
   }
+  const panels = [[$("#layersPanel"), $("#layersToggle")], [$("#locationPanel"), $("#locationToggle")], [$("#aboutPanel"), $("#aboutToggle")]];
+  const dismissPanel = ([, button]) => {
+    closeMenus();
+    button.focus();
+    return true;
+  };
+  const focusedPanel = panels.find(([panel, button]) => !panel.hidden && (focused === button || panel.contains(focused)));
+  if (focusedPanel) return dismissPanel(focusedPanel);
   if (inspector.classList.contains("open")) {
     closeInspector();
     $("#tonightToggle").focus();
     return true;
   }
   if (!searchResults.hidden) return dismissSearch();
-  for (const [panel, button] of [[$("#layersPanel"), $("#layersToggle")], [$("#locationPanel"), $("#locationToggle")], [$("#aboutPanel"), $("#aboutToggle")]]) {
-    if (panel.hidden) continue;
-    closeMenus();
-    button.focus();
-    return true;
-  }
-  return false;
+  const openPanel = panels.find(([panel]) => !panel.hidden);
+  return openPanel ? dismissPanel(openPanel) : false;
 }
 
 function togglePanel(panel, button) {

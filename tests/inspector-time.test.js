@@ -664,3 +664,50 @@ test("the live sky readout only writes labels when they change", async (t) => {
   assert.deepEqual(writes, [["#skyConditionLabel", "Daylight"]]);
   assert.equal($("#skyCondition").classList.contains("day"), true);
 });
+
+test("Escape dismisses the focused toolbar panel before the object inspector", async (t) => {
+  const document = makeDocument();
+  for (const [name, value] of Object.entries({
+    document,
+    window: { addEventListener() {}, clearTimeout() {}, setTimeout() {} },
+    requestAnimationFrame() {},
+  })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => previous ? Object.defineProperty(globalThis, name, previous) : delete globalThis[name]);
+  }
+  await import("../src/app.js?toolbar-panel-escape");
+  const $ = document.querySelector;
+  const inspector = $("#inspector");
+  $("#searchInput").value = "Moon";
+
+  const escape = () => {
+    const event = Object.assign(new Event("keydown", { cancelable: true }), { key: "Escape" });
+    document.dispatchEvent(event);
+    assert.equal(event.defaultPrevented, true);
+  };
+  for (const name of ["location", "layers", "about"]) {
+    for (const focusInside of [false, true]) {
+      $("#searchResults").dispatch("click", { closest: () => ({ dataset: { id: "planet-moon" } }) });
+      const panel = $(`#${name}Panel`);
+      const toggle = $(`#${name}Toggle`);
+      toggle.focus();
+      toggle.dispatch("click", toggle, { stopPropagation() {} });
+      const control = document.createElement("button");
+      panel.append(control);
+      if (focusInside) control.focus();
+      assert.equal(panel.hidden, false);
+      assert.equal(inspector.classList.contains("open"), true);
+
+      escape();
+
+      assert.equal(panel.hidden, true, `dismiss the ${name} panel first`);
+      assert.equal(toggle.getAttribute("aria-expanded"), "false");
+      assert.equal(document.activeElement, toggle);
+      assert.equal(inspector.classList.contains("open"), true);
+    }
+  }
+  escape();
+  assert.equal(inspector.classList.contains("open"), false);
+  assert.equal(document.activeElement, $("#tonightToggle"));
+});
