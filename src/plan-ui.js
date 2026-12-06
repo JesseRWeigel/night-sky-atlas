@@ -280,7 +280,7 @@ export function mountPlanUi({
     }, 0);
   });
   root.ownerDocument.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") return;
+    if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
     const closedOverlay = closeTopmostOverlay();
     if (!closedOverlay && toggle.getAttribute("aria-expanded") !== "true") return;
     event.preventDefault?.();

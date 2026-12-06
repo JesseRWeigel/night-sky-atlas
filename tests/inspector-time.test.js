@@ -711,3 +711,38 @@ test("Escape dismisses the focused toolbar panel before the object inspector", a
   assert.equal(inspector.classList.contains("open"), false);
   assert.equal(document.activeElement, $("#tonightToggle"));
 });
+
+test("Escape leaves search open when the input method or focused control handled it", async (t) => {
+  const document = makeDocument();
+  for (const [name, value] of Object.entries({
+    document,
+    window: { addEventListener() {}, clearTimeout() {}, setTimeout() {} },
+    requestAnimationFrame() {},
+  })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => previous ? Object.defineProperty(globalThis, name, previous) : delete globalThis[name]);
+  }
+  await import("../src/app.js?search-composing-escape");
+  const input = document.querySelector("#searchInput");
+  const results = document.querySelector("#searchResults");
+  input.value = "Moon";
+  input.focus();
+  assert.match(results.innerHTML, /data-id="planet-moon"/);
+
+  const sendEscape = (fields = {}, handled = false) => {
+    const event = Object.assign(new Event("keydown", { cancelable: true }), { key: "Escape", ...fields });
+    if (handled) event.preventDefault();
+    document.dispatchEvent(event);
+    return event;
+  };
+  assert.equal(sendEscape({ isComposing: true }).defaultPrevented, false);
+  assert.equal(sendEscape({ keyCode: 229 }).defaultPrevented, false);
+  sendEscape({}, true);
+  assert.equal(results.hidden, false);
+  assert.equal(document.activeElement, input);
+
+  assert.equal(sendEscape().defaultPrevented, true);
+  assert.equal(results.hidden, true);
+  assert.equal(document.activeElement, input);
+});
