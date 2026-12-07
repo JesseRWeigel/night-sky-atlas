@@ -191,7 +191,17 @@ export function mountPlanUi({
   onClose = () => {},
   closeTopmostOverlay = () => false,
 }) {
+  let actionPointer = null;
+  let committingDuration = false;
+  let renderDeferred = false;
   const render = () => {
+    // A duration's change can fire on pointerdown, before the pressed
+    // action receives its click. Keep that button in the DOM meanwhile.
+    if (committingDuration && actionPointer !== null) {
+      renderDeferred = true;
+      return;
+    }
+    renderDeferred = false;
     const active = root.ownerDocument.activeElement;
     const activeData = active && root.contains(active) ? active.dataset : null;
     const activeField = activeData?.field;
@@ -222,6 +232,25 @@ export function mountPlanUi({
   };
 
   closeButton?.addEventListener("click", close);
+
+  root.addEventListener("pointerdown", (event) => {
+    const action = event.target.closest("[data-action]");
+    if (event.isPrimary && event.button === 0 && action && !action.disabled) {
+      actionPointer = event.pointerId;
+    }
+  });
+  const releaseAction = () => {
+    actionPointer = null;
+    // A normal click renders the completed action. Release outside the
+    // button or cancellation still needs to render the duration update.
+    if (renderDeferred) setTimeout(() => { if (renderDeferred) render(); }, 0);
+  };
+  const finishPress = (event) => {
+    if (event.pointerId === actionPointer) releaseAction();
+  };
+  root.ownerDocument.addEventListener("pointerup", finishPress, true);
+  root.ownerDocument.addEventListener("pointercancel", finishPress, true);
+  root.ownerDocument.defaultView?.addEventListener("blur", releaseAction);
 
   root.addEventListener("click", (event) => {
     const button = event.target.closest("[data-action]");
@@ -261,8 +290,15 @@ export function mountPlanUi({
   const updateField = (event, allowedFields) => {
     const field = event.target.closest("[data-field]");
     if (!field || !allowedFields.includes(field.dataset.field)) return;
-    const value = field.dataset.field === "durationMinutes" ? Number(field.value) : field.value;
-    const result = actions.updatePlan({ [field.dataset.field]: value });
+    const isDuration = field.dataset.field === "durationMinutes";
+    const value = isDuration ? Number(field.value) : field.value;
+    let result;
+    committingDuration = isDuration;
+    try {
+      result = actions.updatePlan({ [field.dataset.field]: value });
+    } finally {
+      committingDuration = false;
+    }
     if (result?.ok === false) {
       if (result.error?.message) status.textContent = result.error.message;
       render();

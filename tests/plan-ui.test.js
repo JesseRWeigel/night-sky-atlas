@@ -601,3 +601,48 @@ test("planner keeps the original title input during composition and commits it o
     assert.equal(getTitle().selectionStart, title.length);
   }
 });
+
+test("a valid duration blur doesn't replace a pressed plan action before click", async () => {
+  const document = new FakeEventTarget();
+  const root = new FakeEventTarget(document);
+  const toggle = new FakeEventTarget(document);
+  const status = new FakeEventTarget(document);
+  const snapshot = {
+    preview: { id: "one", title: "Route", durationMinutes: 30, targets: [] },
+  };
+  const calls = [];
+  const ui = mountPlanUi({
+    root, toggle, status, getSnapshot: () => snapshot,
+    actions: {
+      updatePlan({ durationMinutes }) {
+        snapshot.preview = { ...snapshot.preview, durationMinutes, id: "updated" };
+        ui.render();
+      },
+      savePlan({ previewId }) { calls.push(previewId); },
+    },
+  });
+  const down = { isPrimary: true, button: 0, pointerId: 1, target: actionTarget({ action: "save-plan" }) };
+  const duration = (value) => ({ target: fieldTarget("durationMinutes", value) });
+  ui.render();
+  const oldMarkup = root.innerHTML;
+
+  root.dispatch("pointerdown", down);
+  root.dispatch("change", duration("45"));
+  await new Promise(resolve => setTimeout(resolve, 12));
+  assert.equal(root.innerHTML, oldMarkup, "a held Save press still needs its original button");
+  assert.equal(snapshot.preview.durationMinutes, 45);
+  document.dispatch("pointerup", { pointerId: 1 });
+  root.dispatch("click", { target: down.target });
+  assert.deepEqual(calls, ["updated"]);
+  assert.match(root.innerHTML, /value="45"/);
+
+  root.dispatch("pointerdown", down);
+  root.dispatch("change", duration("60"));
+  document.dispatch("pointercancel", { pointerId: 1 });
+  await new Promise(resolve => setTimeout(resolve, 12));
+  assert.match(root.innerHTML, /value="60"/);
+  assert.deepEqual(calls, ["updated"]);
+
+  root.dispatch("change", duration("90"));
+  assert.match(root.innerHTML, /value="90"/);
+});
