@@ -17,7 +17,7 @@ import {
 } from "./astronomy.js";
 import { AppError } from "./app-error.js";
 import { createAppActions, restoreSavedPlan } from "./app-actions.js";
-import { CATALOG, CONSTELLATION_LINES, DEEP_SKY, SOLAR_SYSTEM_INFO, STARS } from "./catalog.js";
+import { CATALOG, CONSTELLATION_LINES, DEEP_SKY, SOLAR_SYSTEM_INFO, STARS, searchCatalog } from "./catalog.js";
 import { getBrowserStorage, loadPlan } from "./plan-store.js";
 import { mountPortablePlanUi } from "./portable-plan-ui.js";
 import { mountPlanUi, planChipPresentation } from "./plan-ui.js";
@@ -970,19 +970,11 @@ const plannerActions = new Proxy(actions, {
 
 function renderSearch(query) {
   const container = $("#searchResults");
-  const normalized = query.trim().toLowerCase();
-  if (!normalized) {
+  if (!query.trim()) {
     container.hidden = true;
     return;
   }
-  const results = allObjects()
-    .filter((object) => [object.name, object.catalogId, ...(object.aliases || []), object.constellation, object.type].filter(Boolean).some((value) => value.toLowerCase().includes(normalized)))
-    .sort((a, b) => {
-      const exactA = a.name.toLowerCase().startsWith(normalized) ? 0 : 1;
-      const exactB = b.name.toLowerCase().startsWith(normalized) ? 0 : 1;
-      return exactA - exactB || (a.magnitude ?? 8) - (b.magnitude ?? 8);
-    })
-    .slice(0, 9);
+  const results = searchCatalog(allObjects(), query).slice(0, 9);
   container.innerHTML = results.length ? results.map((object) => `
     <button class="search-result" data-id="${object.id}">
       <span class="result-symbol">${object.isSolarSystem ? "◉" : object.type === "Star" ? "✦" : object.type.toLowerCase().includes("galaxy") ? "◌" : "✧"}</span>
