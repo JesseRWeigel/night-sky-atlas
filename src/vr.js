@@ -3,6 +3,8 @@ import { VRButton } from "three/addons/webxr/VRButton.js";
 import { equatorialToHorizontal, solarSystemPositions } from "./astronomy.js";
 import { CONSTELLATION_LINES, DEEP_SKY, SOLAR_SYSTEM_INFO, STARS } from "./catalog.js";
 
+import { bindPreviewPointer } from "./vr-pointer.js";
+
 const $ = (selector) => document.querySelector(selector);
 const canvas = $("#vrCanvas");
 const OBSERVER_HEIGHT = 1.6;
@@ -20,8 +22,6 @@ const state = {
   timeRate: 1,
   lastSkyUpdate: 0,
   selected: null,
-  dragging: null,
-  moved: false,
   yaw: Math.PI,
   pitch: .32,
   magnification: 1,
@@ -639,32 +639,26 @@ $("#vrPlay").addEventListener("click", () => {
 });
 $("#vrNow").addEventListener("click", () => { state.date = new Date(); state.playing = true; $("#vrPlay").textContent = "Ⅱ"; updateSky(true); });
 
-canvas.addEventListener("pointerdown", (event) => {
-  state.dragging = { x: event.clientX, y: event.clientY, yaw: state.yaw, pitch: state.pitch };
-  state.moved = false;
-  canvas.setPointerCapture(event.pointerId);
-});
-canvas.addEventListener("pointermove", (event) => {
-  if (!state.dragging || renderer.xr.isPresenting) return;
-  const dx = event.clientX - state.dragging.x;
-  const dy = event.clientY - state.dragging.y;
-  if (Math.hypot(dx, dy) > 3) state.moved = true;
-  state.yaw = state.dragging.yaw - dx * .004;
-  state.pitch = THREE.MathUtils.clamp(state.dragging.pitch - dy * .004, -1.45, 1.45);
-  camera.rotation.set(state.pitch, state.yaw, 0);
-});
-canvas.addEventListener("pointerup", (event) => {
-  if (!state.dragging) return;
-  if (!state.moved && !renderer.xr.isPresenting) {
-    pointer.x = event.clientX / window.innerWidth * 2 - 1;
-    pointer.y = -(event.clientY / window.innerHeight * 2 - 1);
+let previewYaw, previewPitch;
+bindPreviewPointer(canvas, {
+  isPresenting: () => renderer.xr.isPresenting,
+  start() {
+    previewYaw = state.yaw;
+    previewPitch = state.pitch;
+  },
+  move(dx, dy) {
+    state.yaw = previewYaw - dx * .004;
+    state.pitch = THREE.MathUtils.clamp(previewPitch - dy * .004, -1.45, 1.45);
+    camera.rotation.set(state.pitch, state.yaw, 0);
+  },
+  select(x, y) {
+    pointer.x = x / window.innerWidth * 2 - 1;
+    pointer.y = -(y / window.innerHeight * 2 - 1);
     raycaster.setFromCamera(pointer, camera);
     const hit = raycaster.intersectObjects(selectables, false)[0];
     if (hit) selectObject(hit.object.userData.skyObject);
-  }
-  state.dragging = null;
+  },
 });
-canvas.addEventListener("pointercancel", () => { state.dragging = null; });
 canvas.addEventListener("wheel", (event) => {
   if (renderer.xr.isPresenting) return;
   camera.fov = THREE.MathUtils.clamp(camera.fov + event.deltaY * .025, 35, 95);
