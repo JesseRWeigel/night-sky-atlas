@@ -25,15 +25,41 @@ function escapeHtml(value) {
   })[character]);
 }
 
-function formatScheduledTime(value) {
+const scheduleTime = new Intl.DateTimeFormat("en-US", {
+  hour: "numeric",
+  minute: "2-digit",
+  timeZone: "UTC",
+  timeZoneName: "short",
+});
+const routeStartDate = new Intl.DateTimeFormat("en-US", {
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+});
+const crossDayDate = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+});
+
+function validDate(value) {
+  if (typeof value !== "string") return null;
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Time unavailable";
-  return new Intl.DateTimeFormat("en", {
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: "UTC",
-    timeZoneName: "short",
-  }).format(date).replace("GMT", "UTC");
+  return Number.isFinite(date.getTime()) ? date : null;
+}
+
+function formatScheduledTime(value, routeStart) {
+  const date = validDate(value);
+  if (!date) return "Time unavailable";
+  const time = scheduleTime.format(date).replace("GMT", "UTC");
+  const crossesDay = routeStart && routeStartDate.format(routeStart) !== routeStartDate.format(date);
+  return crossesDay ? `${crossDayDate.format(date)}, ${time}` : time;
+}
+
+function renderRouteStart(routeStart) {
+  if (!routeStart) return "";
+  return `<div class="plan-route-start"><dt>Route starts</dt><dd><time datetime="${routeStart.toISOString()}">${routeStartDate.format(routeStart)}, ${formatScheduledTime(routeStart.toISOString())}</time></dd></div>`;
 }
 
 function audienceOptions(selected) {
@@ -47,7 +73,7 @@ function audienceOptions(selected) {
   )).join("");
 }
 
-function renderContext(context = {}) {
+function renderContext(context = {}, routeStart = null) {
   const place = context.locationName || "Selected observer location";
   const latitude = Number.isFinite(context.latitude) ? context.latitude.toFixed(4) : "—";
   const longitude = Number.isFinite(context.longitude) ? context.longitude.toFixed(4) : "—";
@@ -55,10 +81,11 @@ function renderContext(context = {}) {
     <dl class="plan-context" aria-label="Plan context">
       <div><dt>Observer</dt><dd>${escapeHtml(place)}</dd></div>
       <div><dt>Coordinates</dt><dd>${escapeHtml(latitude)}°, ${escapeHtml(longitude)}°</dd></div>
+      ${renderRouteStart(routeStart)}
     </dl>`;
 }
 
-function renderTargets(targets = [], mode, locationMismatch = false) {
+function renderTargets(targets = [], mode, routeStart, locationMismatch = false) {
   if (targets.length === 0) {
     return '<p class="plan-empty-targets" data-focus-anchor="empty-targets" tabindex="-1">Select a target in the sky, then choose Add to plan.</p>';
   }
@@ -85,7 +112,7 @@ function renderTargets(targets = [], mode, locationMismatch = false) {
           <span class="plan-target-status">${statusText}</span>
           ${targetName}
           <span class="plan-target-category">${escapeHtml(category)}</span>
-          <span class="plan-target-schedule">${escapeHtml(formatScheduledTime(target.scheduledTime))} · ${escapeHtml(minimum)}</span>
+          <span class="plan-target-schedule">${escapeHtml(formatScheduledTime(target.scheduledTime, routeStart))} · ${escapeHtml(minimum)}</span>
           ${editControls}
         </div>
       </li>`;
@@ -104,6 +131,7 @@ function renderEmpty() {
 
 function renderPreview(preview) {
   const isAgent = preview.source === "agent";
+  const routeStart = validDate(preview.context?.date);
   const targetCount = Array.isArray(preview.targets) ? preview.targets.length : 0;
   return `<section class="plan-state plan-edit-state">
     <span class="plan-state-label">${isAgent ? "Agent preview" : "Edit plan"}</span>
@@ -121,12 +149,12 @@ function renderPreview(preview) {
       <label for="plan-notes">Notes</label>
       <textarea id="plan-notes" name="notes" data-field="notes" maxlength="500" rows="3">${escapeHtml(preview.notes)}</textarea>
     </form>
-    ${renderContext(preview.context)}
+    ${renderContext(preview.context, routeStart)}
     <div class="plan-validation" role="status">
       <strong>${targetCount ? `${targetCount} ${targetCount === 1 ? "target" : "targets"} ready` : "Route needs a target"}</strong>
       <span>${targetCount ? `${escapeHtml(preview.minAltitude ?? 20)}° altitude floor` : "Add at least one target before saving."}</span>
     </div>
-    ${renderTargets(preview.targets, "preview")}
+    ${renderTargets(preview.targets, "preview", routeStart)}
     <div class="plan-footer-actions">
       <button type="button" class="plan-secondary-action" data-action="${isAgent ? "dismiss-preview" : "close-plan"}">${isAgent ? "Dismiss preview" : "Close"}</button>
       <button type="button" class="plan-primary-action" data-action="save-plan"${targetCount === 0 ? " disabled" : ""}>${isAgent ? "Save this plan" : "Save plan"}</button>
@@ -141,12 +169,13 @@ function locationWarning(locationMismatch) {
 }
 
 function renderSaved(plan, locationMismatch) {
+  const routeStart = validDate(plan.context?.date);
   return `<section class="plan-state plan-saved-state">
     <span class="plan-state-label">Saved route</span>
     <h3 tabindex="-1">${escapeHtml(plan.title)}</h3>
-    ${renderContext(plan.context)}
+    ${renderContext(plan.context, routeStart)}
     ${locationWarning(locationMismatch)}
-    ${renderTargets(plan.targets, "saved")}
+    ${renderTargets(plan.targets, "saved", routeStart)}
     <div class="plan-footer-actions">
       <button type="button" class="plan-secondary-action" data-action="edit-plan">Edit plan</button>
       <button type="button" class="plan-primary-action" data-action="start-tour"${plan.targets?.length && !locationMismatch ? "" : " disabled"}>Start tour</button>
@@ -155,6 +184,7 @@ function renderSaved(plan, locationMismatch) {
 }
 
 function renderTour(plan, tour, locationMismatch) {
+  const routeStart = validDate(plan.context?.date);
   const targets = Array.isArray(plan.targets) ? plan.targets : [];
   const index = Number.isInteger(tour.currentIndex) ? tour.currentIndex : plan.currentIndex;
   const progress = targets.length ? `Target ${index + 1} of ${targets.length}` : "No targets";
@@ -163,8 +193,8 @@ function renderTour(plan, tour, locationMismatch) {
     <h3 tabindex="-1">${escapeHtml(plan.title)}</h3>
     <p class="plan-progress" aria-live="polite">${progress}</p>
     ${locationWarning(locationMismatch)}
-    ${locationMismatch ? renderContext(plan.context) : ""}
-    ${renderTargets(targets, "tour", locationMismatch)}
+    ${plan.context ? renderContext(plan.context, routeStart) : ""}
+    ${renderTargets(targets, "tour", routeStart, locationMismatch)}
     <div class="plan-footer-actions plan-tour-actions">
       <button type="button" class="plan-secondary-action" data-action="previous-target"${locationMismatch || index <= 0 ? " disabled" : ""}>Previous target</button>
       <button type="button" class="plan-primary-action" data-action="next-target"${locationMismatch || index >= targets.length - 1 ? " disabled" : ""}>Next target</button>
