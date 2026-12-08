@@ -217,6 +217,10 @@
   min-width: 0;
 }
 
+.plan-context .plan-route-start {
+  grid-column: 1 / -1;
+}
+
 .plan-context dt {
   color: #718394;
   font: 700 8px/1.2 "DM Sans", sans-serif;

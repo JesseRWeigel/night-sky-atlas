@@ -699,3 +699,38 @@ test("removing a focused route target keeps focus by the surviving route or empt
     assert.equal(document.activeElement, nextId === null ? empty : rows.find((row) => row.dataset.targetId === nextId));
   }
 });
+
+test("preview, saved route and tour show the stored UTC date and mark targets after midnight", () => {
+  const plan = {
+    title: "December sky tour",
+    context: { date: "2026-12-08T18:55:00-05:00", latitude: 40.36, longitude: -80.69 },
+    targets: [
+      { targetId: "star-vega", name: "Vega", scheduledTime: "2026-12-08T23:55:00Z", minimumAltitude: 20 },
+      { targetId: "m31", name: "Andromeda Galaxy", scheduledTime: "2026-12-09T00:10:00Z", minimumAltitude: 20 },
+    ],
+  };
+  for (const snapshot of [
+    { preview: plan },
+    { plan },
+    { plan, tour: { active: true, currentIndex: 0 } },
+  ]) {
+    const html = renderPlanMarkup(snapshot);
+    assert.match(html, /Route starts<\/dt><dd><time datetime="2026-12-08T23:55:00\.000Z">Dec 8, 2026, 11:55 PM UTC<\/time>/);
+    assert.match(html, /class="plan-target-schedule">11:55 PM UTC · 20° minimum<\/span>/);
+    assert.match(html, /class="plan-target-schedule">Dec 9, 12:10 AM UTC · 20° minimum<\/span>/);
+  }
+});
+
+test("invalid or absent route dates do not become an epoch or hide target times", () => {
+  for (const date of [undefined, null, "not a date"]) {
+    const html = renderPlanMarkup({ plan: {
+      title: "Undated route",
+      context: { date },
+      targets: [
+        { targetId: "m31", name: "Andromeda Galaxy", scheduledTime: "2026-12-09T00:10:00Z" },
+      ],
+    } });
+    assert.doesNotMatch(html, /Route starts|Jan 1, 1970/);
+    assert.match(html, /class="plan-target-schedule">12:10 AM UTC/);
+  }
+});
