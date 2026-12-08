@@ -60,7 +60,7 @@ function renderContext(context = {}) {
 
 function renderTargets(targets = [], mode, locationMismatch = false) {
   if (targets.length === 0) {
-    return '<p class="plan-empty-targets">Select a target in the sky, then choose Add to plan.</p>';
+    return '<p class="plan-empty-targets" data-focus-anchor="empty-targets" tabindex="-1">Select a target in the sky, then choose Add to plan.</p>';
   }
   return `<ol class="plan-thread">
     ${targets.map((target, index) => {
@@ -204,6 +204,9 @@ export function mountPlanUi({
     renderDeferred = false;
     const active = root.ownerDocument.activeElement;
     const activeData = active && root.contains(active) ? active.dataset : null;
+    const removedRow = activeData?.action === "remove-target" ? active.closest(".plan-target") : null;
+    const neighborIds = removedRow ? [removedRow.nextElementSibling, removedRow.previousElementSibling]
+      .map((row) => row?.dataset.targetId).filter((id) => id !== undefined) : [];
     const activeField = activeData?.field;
     const selection = activeField && Number.isInteger(active.selectionStart) && Number.isInteger(active.selectionEnd)
       ? { start: active.selectionStart, end: active.selectionEnd, direction: active.selectionDirection || "none" }
@@ -215,15 +218,20 @@ export function mountPlanUi({
       if (selection && typeof replacement.setSelectionRange === "function") {
         replacement.setSelectionRange(selection.start, selection.end, selection.direction);
       }
+    } else if (activeData?.focusAnchor === "empty-targets") {
+      root.querySelector('[data-focus-anchor="empty-targets"]')?.focus();
     } else if (activeData?.action || activeData?.targetId !== undefined) {
       // Match the old control by identity, not list position or selector text.
       const control = activeData.action && [...root.querySelectorAll("[data-action]")]
         .find(({ dataset, disabled }) => !disabled &&
           dataset.action === activeData.action &&
           dataset.targetId === activeData.targetId && dataset.index === activeData.index);
-      const row = activeData.targetId !== undefined && [...root.querySelectorAll(".plan-target[data-target-id]")]
-        .find((item) => item.dataset.targetId === activeData.targetId);
-      (control || row || root.querySelector("h3") || root.querySelector('[data-field="title"]'))?.focus();
+      const rows = activeData.targetId === undefined ? [] : [...root.querySelectorAll(".plan-target[data-target-id]")];
+      const row = rows.find((item) => item.dataset.targetId === activeData.targetId);
+      // Keep removal focus in the route without arming the next Remove button.
+      const neighbor = neighborIds.map((id) => rows.find((item) => item.dataset.targetId === id)).find(Boolean);
+      const empty = removedRow && root.querySelector('[data-focus-anchor="empty-targets"]');
+      (control || row || neighbor || empty || root.querySelector("h3") || root.querySelector('[data-field="title"]'))?.focus();
     }
   };
   const close = () => {

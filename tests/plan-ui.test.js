@@ -646,3 +646,56 @@ test("a valid duration blur doesn't replace a pressed plan action before click",
   root.dispatch("change", duration("90"));
   assert.match(root.innerHTML, /value="90"/);
 });
+
+test("removing a focused route target keeps focus by the surviving route or empty instructions", () => {
+  const document = new FakeEventTarget();
+  const root = new FakeEventTarget(document);
+  const toggle = new FakeEventTarget(document);
+  let ids = ["first", "middle", 'last [with "quotes"]'];
+  let rows, buttons, title, empty;
+
+  function focusable(dataset = {}) {
+    return { dataset, focus() { document.activeElement = this; } };
+  }
+  Object.defineProperty(root, "innerHTML", {
+    set(markup) {
+      if (root.contains(document.activeElement)) document.activeElement = null;
+      rows = ids.map((targetId) => focusable({ targetId }));
+      for (const [index, row] of rows.entries()) {
+        row.previousElementSibling = rows[index - 1] ?? null;
+        row.nextElementSibling = rows[index + 1] ?? null;
+      }
+      buttons = rows.map((row) => {
+        const button = focusable({ action: "remove-target", targetId: row.dataset.targetId });
+        button.closest = (selector) => selector === "[data-action]" ? button : row;
+        return button;
+      });
+      title = focusable({ field: "title" });
+      empty = !ids.length && markup.includes('data-focus-anchor="empty-targets" tabindex="-1"')
+        ? focusable({ focusAnchor: "empty-targets" }) : null;
+    },
+  });
+  root.contains = (el) => Boolean(el && (rows?.includes(el) || buttons?.includes(el) || el === title || el === empty));
+  root.querySelectorAll = (selector) => selector === "[data-action]" ? buttons : rows;
+  root.querySelector = (selector) => ({
+    '[data-field="title"]': title,
+    '[data-focus-anchor="empty-targets"]': empty,
+  })[selector] ?? null;
+  const ui = mountPlanUi({
+    root, toggle,
+    actions: {
+      removeTargetFromPlan(id) {
+        ids = ids.filter((targetId) => targetId !== id);
+        ui.render(); // The app redraws synchronously as well as after the click.
+      },
+    },
+    getSnapshot: () => ({ preview: { targets: ids.map((targetId) => ({ targetId, name: targetId })) } }),
+  });
+  ui.render();
+  for (const [removeIndex, nextId] of [[1, ids[2]], [1, ids[0]], [0, null]]) {
+    const button = buttons[removeIndex];
+    button.focus();
+    root.dispatch("click", { target: button });
+    assert.equal(document.activeElement, nextId === null ? empty : rows.find((row) => row.dataset.targetId === nextId));
+  }
+});
