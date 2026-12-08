@@ -150,3 +150,27 @@ export const CONSTELLATION_LINES = [
 ];
 
 export const CATALOG = [...STARS, ...DEEP_SKY];
+
+// Numeric catalog designations are commonly written either with or without
+// a space between their letter prefix and number (e.g. M42, NGC 7293).
+function normalizeCatalogId(value) {
+  return value?.toLowerCase().replace(/^([a-z]+)\s+(\d+)$/, "$1$2");
+}
+
+export function searchCatalog(objects, query) {
+  const normalized = query.trim().toLowerCase();
+  if (!normalized) return [];
+  const queryId = normalizeCatalogId(normalized);
+  const rank = (object) => {
+    if (normalizeCatalogId(object.catalogId) === queryId) return 0;
+    if (object.name.toLowerCase().startsWith(normalized)) return 1;
+    if ([object.catalogId, ...(object.aliases || []), object.constellation, object.type]
+      .filter(Boolean).some((value) => value.toLowerCase().includes(normalized)) ||
+      object.name.toLowerCase().includes(normalized)) return 2;
+    return -1;
+  };
+  return objects.map((object) => ({ object, rank: rank(object) }))
+    .filter((entry) => entry.rank >= 0)
+    .sort((a, b) => a.rank - b.rank || (a.object.magnitude ?? 8) - (b.object.magnitude ?? 8))
+    .map(({ object }) => object);
+}
