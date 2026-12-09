@@ -1008,7 +1008,7 @@ function closeTopmostOverlay() {
   const dismissSearch = () => {
     // Focusing the input renders suggestions, so hide them after restoring focus.
     searchInput.focus();
-    closeMenus();
+    searchResults.hidden = true;
     return true;
   };
   // Search can be opened on top of an already-open inspector. Respect focus.
