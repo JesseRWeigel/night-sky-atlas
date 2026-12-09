@@ -562,7 +562,7 @@ function cardinal(az) {
   return directions[Math.round(norm360(az) / 45) % 8];
 }
 
-function setReadoutText(selector, label) {
+function setTextIfChanged(selector, label) {
   const node = $(selector);
   if (node && node.textContent !== label) node.textContent = label;
 }
@@ -570,14 +570,14 @@ function setReadoutText(selector, label) {
 function updateReadout(sunAltitude) {
   const survey = isSurveyMode();
   const center = currentCenterEquatorial();
-  setReadoutText("#viewMode", survey ? "DEEP SURVEY" : "LOCAL SKY");
-  setReadoutText("#viewDirection", survey
+  setTextIfChanged("#viewMode", survey ? "DEEP SURVEY" : "LOCAL SKY");
+  setTextIfChanged("#viewDirection", survey
     ? `${formatRa(center.ra)} · ${formatDec(center.dec)} · ${formatFov(state.fov)} field`
     : `${state.centerAlt > 83 ? "Zenith" : `${cardinal(state.centerAz)} · ${Math.round(state.centerAlt)}° high`} · ${formatFov(state.fov)} field`);
   const day = sunAltitude > -6;
   const condition = $("#skyCondition");
   if (condition.classList.contains("day") !== day) condition.classList.toggle("day", day);
-  setReadoutText("#skyConditionLabel", day
+  setTextIfChanged("#skyConditionLabel", day
     ? (sunAltitude > 0 ? "Daylight" : "Civil twilight")
     : (sunAltitude > -18 ? "Astronomical twilight" : "Night sky"));
   const zoomFraction = clamp(Math.log(180 / state.fov) / Math.log(180 / .05), 0, 1);
@@ -783,19 +783,19 @@ function showInspector(object) {
 function updateInspectorPosition() {
   const object = state.selected;
   if (!object || $("#objectInspector").hidden) return;
-  $("#objectRa").textContent = formatRa(object.ra);
-  $("#objectDec").textContent = formatDec(object.dec);
+  setTextIfChanged("#objectRa", formatRa(object.ra));
+  setTextIfChanged("#objectDec", formatDec(object.dec));
   const horizontal = equatorialToHorizontal(object.ra, object.dec, state.date, state.latitude, state.longitude);
-  $("#objectAlt").textContent = `${horizontal.alt.toFixed(1)}°`;
-  $("#objectAz").textContent = `${horizontal.az.toFixed(1)}° · ${cardinal(horizontal.az)}`;
+  setTextIfChanged("#objectAlt", `${horizontal.alt.toFixed(1)}°`);
+  setTextIfChanged("#objectAz", `${horizontal.az.toFixed(1)}° · ${cardinal(horizontal.az)}`);
   const card = $(".visibility-card");
   const visible = horizontal.alt > 0;
-  card.classList.toggle("below", !visible);
-  $("#visibilityIcon").textContent = visible ? "◒" : "◓";
-  $("#visibilityTitle").textContent = visible ? "Above your horizon" : "Below your horizon";
-  $("#visibilityText").textContent = visible
+  if (card.classList.contains("below") === visible) card.classList.toggle("below", !visible);
+  setTextIfChanged("#visibilityIcon", visible ? "◒" : "◓");
+  setTextIfChanged("#visibilityTitle", visible ? "Above your horizon" : "Below your horizon");
+  setTextIfChanged("#visibilityText", visible
     ? `Currently ${horizontal.alt.toFixed(0)}° high toward the ${cardinal(horizontal.az).toLowerCase()}.`
-    : "Change the time or observer location to bring this object into view.";
+    : "Change the time or observer location to bring this object into view.");
 }
 
 function updateTonightList() {

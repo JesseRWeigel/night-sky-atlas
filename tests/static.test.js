@@ -104,3 +104,10 @@ test("the offscreen observing plan is inert before JavaScript starts", async () 
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   assert.match(html, /<aside id="planRail"[^>]*\binert(?:\s|>)/);
 });
+
+test("details are a named landmark, not a live feed of tracking coordinates", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const inspector = html.match(/<aside id="inspector"[^>]*>/)?.[0] ?? "";
+  assert.doesNotMatch(inspector, /\baria-live=/);
+  assert.match(inspector, /\baria-label="Sky details"/);
+});

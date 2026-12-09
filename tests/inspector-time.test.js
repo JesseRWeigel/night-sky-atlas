@@ -746,3 +746,51 @@ test("Escape leaves search open when the input method or focused control handled
   assert.equal(results.hidden, true);
   assert.equal(document.activeElement, input);
 });
+
+test("refreshing the paused object inspector leaves its unchanged coordinates in place", async (t) => {
+  const document = makeDocument();
+  const $ = document.querySelector;
+  $("#skyCanvas").getContext = () => new Proxy({
+    createRadialGradient: () => ({ addColorStop() {} }),
+    measureText: () => ({ width: 25 }),
+  }, { get: (object, key) => object[key] ?? (() => {}) });
+  const writes = [];
+  for (const selector of ["#objectRa", "#objectDec", "#objectAlt", "#objectAz", "#visibilityIcon", "#visibilityTitle", "#visibilityText"]) {
+    let value = "";
+    Object.defineProperty($(selector), "textContent", {
+      get: () => value,
+      set(text) { value = text; writes.push(selector); },
+    });
+  }
+  let frame;
+  for (const [name, value] of Object.entries({
+    document,
+    window: { addEventListener() {}, clearTimeout() {}, setTimeout() {} },
+    requestAnimationFrame(callback) { frame = callback; },
+  })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => previous ? Object.defineProperty(globalThis, name, previous) : delete globalThis[name]);
+  }
+  await import("../src/app.js?quiet-inspector");
+  $("#playToggle").dispatch("click");
+  $("#dateTimeInput").value = "2026-12-05T04:00";
+  $("#dateTimeInput").dispatch("change");
+  $("#searchInput").value = "Moon";
+  $("#searchInput").dispatch("input");
+  $("#searchResults").dispatch("click", {
+    closest: () => ({ dataset: { id: "planet-moon" } }),
+  }, { detail: 0 });
+  assert.equal(document.activeElement, $("#objectName"));
+  assert.ok(writes.length > 0, "opening the object populates coordinates");
+  const lastAlt = $("#objectAlt").textContent;
+
+  writes.length = 0;
+  frame(performance.now() + 1100);
+  frame(performance.now() + 2250);
+  assert.deepEqual(writes, [], "paused refreshes do not rewrite unchanged coordinates");
+
+  $("#timeForward").dispatch("click");
+  assert.notEqual($("#objectAlt").textContent, lastAlt, "a real time change still updates coordinates");
+  assert.ok(writes.includes("#objectAlt"));
+});
