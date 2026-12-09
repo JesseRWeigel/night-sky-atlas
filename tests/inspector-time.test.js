@@ -794,3 +794,47 @@ test("refreshing the paused object inspector leaves its unchanged coordinates in
   assert.notEqual($("#objectAlt").textContent, lastAlt, "a real time change still updates coordinates");
   assert.ok(writes.includes("#objectAlt"));
 });
+
+test("Escape from search preserves an already-open toolbar panel", async (t) => {
+  const document = makeDocument();
+  for (const [name, value] of Object.entries({
+    document,
+    window: { addEventListener() {}, clearTimeout() {}, setTimeout() {} },
+    requestAnimationFrame() {},
+  })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => previous ? Object.defineProperty(globalThis, name, previous) : delete globalThis[name]);
+  }
+  await import("../src/app.js?search-over-toolbar-escape");
+  const $ = document.querySelector;
+  const panel = $("#locationPanel");
+  const toggle = $("#locationToggle");
+  const input = $("#searchInput");
+  const results = $("#searchResults");
+  panel.hidden = true;
+  toggle.focus();
+  toggle.dispatch("click", toggle, { stopPropagation() {} });
+
+  input.value = "Moon";
+  input.focus();
+  assert.equal(results.hidden, false);
+  assert.equal(panel.hidden, false);
+
+  const escape = () => {
+    const event = Object.assign(new Event("keydown", { cancelable: true }), { key: "Escape" });
+    document.dispatchEvent(event);
+    assert.equal(event.defaultPrevented, true);
+  };
+
+  escape();
+  assert.equal(results.hidden, true);
+  assert.equal(panel.hidden, false, "dismissing search should not dismiss the location panel");
+  assert.equal(toggle.getAttribute("aria-expanded"), "true");
+  assert.equal(document.activeElement, input);
+
+  escape();
+  assert.equal(panel.hidden, true);
+  assert.equal(toggle.getAttribute("aria-expanded"), "false");
+  assert.equal(document.activeElement, toggle);
+});
