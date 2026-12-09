@@ -654,9 +654,12 @@ function loadSurvey(requestId) {
 }
 
 function setFov(nextFov, anchorX = state.width / 2, anchorY = state.height / 2) {
+  const clampedFov = clamp(nextFov, .05, 180);
+  // Additional zoom input at a limit must not clear or reload the survey.
+  if (clampedFov === state.fov) return;
   const beforeSurvey = isSurveyMode();
   const skyBefore = skyAtPoint(anchorX, anchorY);
-  state.fov = clamp(nextFov, .05, 180);
+  state.fov = clampedFov;
   const afterSurvey = isSurveyMode();
 
   if (!beforeSurvey && afterSurvey) {
