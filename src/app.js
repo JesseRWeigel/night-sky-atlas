@@ -1237,11 +1237,12 @@ function bindControls() {
     if (event.key === "-") setFov(state.fov * 1.5);
     const step = state.fov * .08;
     if (isSurveyMode()) {
+      const { centerRa, centerDec } = state;
       if (event.key === "ArrowLeft") state.centerRa = norm360(state.centerRa - step);
       if (event.key === "ArrowRight") state.centerRa = norm360(state.centerRa + step);
       if (event.key === "ArrowUp") state.centerDec = clamp(state.centerDec + step, -89.5, 89.5);
       if (event.key === "ArrowDown") state.centerDec = clamp(state.centerDec - step, -89.5, 89.5);
-      if (event.key.startsWith("Arrow")) scheduleSurvey();
+      if (state.centerRa !== centerRa || state.centerDec !== centerDec) scheduleSurvey();
     } else {
       if (event.key === "ArrowLeft") state.centerAz = norm360(state.centerAz - step);
       if (event.key === "ArrowRight") state.centerAz = norm360(state.centerAz + step);
