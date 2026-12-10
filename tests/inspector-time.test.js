@@ -944,3 +944,60 @@ test("a survey arrow at the polar limit keeps the loaded field visible", async (
   assert.equal(image.classList.contains("visible"), false, "panning back must load a fresh image");
   assert.ok(Number(finishRequest().searchParams.get("dec")) < 89.5);
 });
+
+test("survey resize preserves a loaded field until stage dimensions or pixel ratio change", async (t) => {
+  const document = makeDocument();
+  const $ = document.querySelector;
+  let rect = { width: 800, height: 600, left: 0, top: 0 };
+  $("#skyStage").getBoundingClientRect = () => rect;
+  let timer = null;
+  const window = Object.assign(new EventTarget(), {
+    devicePixelRatio: 1,
+    clearTimeout() { timer = null; },
+    setTimeout(callback) { timer = callback; },
+  });
+  for (const [name, value] of Object.entries({ document, window, requestAnimationFrame() {} })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => previous ? Object.defineProperty(globalThis, name, previous) : delete globalThis[name]);
+  }
+  await import("../src/app.js?survey-resize-stability");
+  const input = $("#searchInput");
+  input.value = "Moon";
+  input.dispatch("input");
+  assert.match($("#searchResults").innerHTML, /data-id="planet-moon"/);
+  $("#searchResults").dispatch("click", { closest: () => ({ dataset: { id: "planet-moon" } }), detail: 1 });
+  const image = $("#surveyImage");
+  const canvas = $("#skyCanvas");
+  const finishRequest = () => {
+    assert.equal(typeof timer, "function");
+    const callback = timer;
+    timer = null;
+    callback();
+    image.onload();
+    assert.equal(image.classList.contains("visible"), true);
+    return new URL(image.src);
+  };
+  const first = finishRequest();
+  let widthWrites = 0;
+  let width = canvas.width;
+  Object.defineProperty(canvas, "width", { get: () => width, set: value => { width = value; widthWrites++; } });
+
+  window.dispatchEvent(new Event("resize"));
+  assert.equal(image.classList.contains("visible"), true);
+  assert.equal(timer, null);
+  assert.equal(image.src, first.href);
+  assert.equal(widthWrites, 0, "don't reset the drawing buffer");
+
+  rect = { ...rect, width: 600, height: 800 };
+  window.dispatchEvent(new Event("resize"));
+  assert.equal(image.classList.contains("visible"), false);
+  assert.deepEqual([canvas.width, canvas.height], [600, 800]);
+  assert.equal(finishRequest().searchParams.get("height"), "800");
+
+  window.devicePixelRatio = 2;
+  window.dispatchEvent(new Event("resize"));
+  assert.equal(image.classList.contains("visible"), false);
+  assert.deepEqual([canvas.width, canvas.height], [1200, 1600]);
+  assert.equal(finishRequest().searchParams.get("width"), "1200");
+});

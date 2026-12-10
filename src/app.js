@@ -145,9 +145,13 @@ function isSurveyMode() {
 
 function resize() {
   const rect = stage.getBoundingClientRect();
-  state.width = Math.max(1, rect.width);
-  state.height = Math.max(1, rect.height);
-  state.dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const width = Math.max(1, rect.width);
+  const height = Math.max(1, rect.height);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  if (width === state.width && height === state.height && dpr === state.dpr) return;
+  state.width = width;
+  state.height = height;
+  state.dpr = dpr;
   canvas.width = Math.round(state.width * state.dpr);
   canvas.height = Math.round(state.height * state.dpr);
   canvas.style.width = `${state.width}px`;
