@@ -838,3 +838,51 @@ test("Escape from search preserves an already-open toolbar panel", async (t) => 
   assert.equal(toggle.getAttribute("aria-expanded"), "false");
   assert.equal(document.activeElement, toggle);
 });
+
+test("observer time and location changes keep the same loaded deep-sky field", async (t) => {
+  const document = makeDocument();
+  let timer = null;
+  for (const [name, value] of Object.entries({
+    document,
+    window: {
+      addEventListener() {},
+      clearTimeout() { timer = null; },
+      setTimeout(callback) { timer = callback; },
+    },
+    requestAnimationFrame() {},
+  })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => previous ? Object.defineProperty(globalThis, name, previous) : delete globalThis[name]);
+  }
+  await import("../src/app.js?observer-survey-stability");
+  const $ = document.querySelector;
+  $("#dateTimeInput").value = "2026-12-05T04:00";
+  $("#dateTimeInput").dispatch("change");
+  $("#searchResults").dispatch("click", { closest: () => ({ dataset: { id: "planet-moon" } }) });
+  const image = $("#surveyImage");
+  timer();
+  timer = null;
+  image.onload();
+  const src = image.src;
+  const originalAlt = $("#objectAlt").textContent;
+  $("#timeForward").dispatch("click");
+  assert.equal($("#dateTimeInput").value, "2026-12-05T05:00");
+  assert.notEqual($("#objectAlt").textContent, originalAlt);
+  assert.equal(image.classList.contains("visible"), true);
+  assert.equal(timer, null);
+  assert.equal(image.src, src);
+  const nextAlt = $("#objectAlt").textContent;
+
+  $("#sitePreset").value = "-33.8688,151.2093,Sydney";
+  $("#sitePreset").dispatch("change");
+  assert.equal($("#locationName").textContent, "Sydney");
+  assert.notEqual($("#objectAlt").textContent, nextAlt);
+  assert.equal(image.classList.contains("visible"), true);
+  assert.equal(timer, null);
+  assert.equal(image.src, src);
+
+  $("#zoomIn").dispatch("click");
+  assert.equal(image.classList.contains("visible"), false);
+  assert.equal(typeof timer, "function");
+});

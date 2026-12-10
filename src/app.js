@@ -917,7 +917,9 @@ function onStateChanged(change) {
     syncLayerControls();
   }
   const surveyChanged = change.type === "layers-configured" && change.layers.survey !== change.priorLayers.survey;
-  if (["observer-location", "observer-time", "target-framed"].includes(change.type) || surveyChanged || change.type === "tour-advanced") {
+  // The survey is fixed to celestial coordinates. Only changes to the field
+  // or survey source should retire its image, not observer time or location.
+  if (change.type === "target-framed" || surveyChanged || change.type === "tour-advanced") {
     scheduleSurvey();
   }
   if ((change.type === "target-framed" || change.type === "tour-advanced") && state.selected) {
