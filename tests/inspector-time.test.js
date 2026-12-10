@@ -886,3 +886,61 @@ test("observer time and location changes keep the same loaded deep-sky field", a
   assert.equal(image.classList.contains("visible"), false);
   assert.equal(typeof timer, "function");
 });
+
+test("a survey arrow at the polar limit keeps the loaded field visible", async (t) => {
+  const document = makeDocument();
+  let timer = null;
+  for (const [name, value] of Object.entries({
+    document,
+    window: {
+      addEventListener() {},
+      clearTimeout() { timer = null; },
+      setTimeout(callback) { timer = callback; },
+    },
+    requestAnimationFrame() {},
+  })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => previous ? Object.defineProperty(globalThis, name, previous) : delete globalThis[name]);
+  }
+  await import("../src/app.js?polar-survey-stability");
+  const $ = document.querySelector;
+  const input = $("#searchInput");
+  input.value = "Polaris";
+  input.dispatch("input");
+  const result = /data-id="([^"]+)"/.exec($("#searchResults").innerHTML);
+  assert.ok(result, "Polaris appears in search");
+  $("#searchResults").dispatch("click", { closest: () => ({ dataset: { id: result[1] } }), detail: 1 });
+  assert.equal($("#objectName").textContent, "Polaris");
+  const image = $("#surveyImage");
+  const finishRequest = () => {
+    assert.equal(typeof timer, "function");
+    const callback = timer;
+    timer = null;
+    callback();
+    image.onload();
+    assert.equal(image.classList.contains("visible"), true);
+    return new URL(image.src);
+  };
+  const key = (value) => {
+    const event = Object.assign(new Event("keydown", { cancelable: true }), { key: value });
+    Object.defineProperty(event, "target", { value: $("#skyCanvas") });
+    document.dispatchEvent(event);
+    assert.equal(event.defaultPrevented, true);
+  };
+  const initial = finishRequest();
+  key("ArrowUp");
+  assert.equal(image.classList.contains("visible"), false, "a real pan retires the old view");
+  const atLimit = finishRequest();
+  assert.ok(Number(atLimit.searchParams.get("dec")) > Number(initial.searchParams.get("dec")));
+  assert.equal(atLimit.searchParams.get("dec"), "89.5");
+
+  key("ArrowUp");
+  assert.equal(image.classList.contains("visible"), true, "the same polar field must stay visible");
+  assert.equal(timer, null);
+  assert.equal(image.src, atLimit.href);
+
+  key("ArrowDown");
+  assert.equal(image.classList.contains("visible"), false, "panning back must load a fresh image");
+  assert.ok(Number(finishRequest().searchParams.get("dec")) < 89.5);
+});
