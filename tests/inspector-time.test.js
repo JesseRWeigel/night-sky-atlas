@@ -1001,3 +1001,32 @@ test("survey resize preserves a loaded field until stage dimensions or pixel rat
   assert.deepEqual([canvas.width, canvas.height], [1200, 1600]);
   assert.equal(finishRequest().searchParams.get("width"), "1200");
 });
+
+test("wheel zoom leaves browser zoom gestures alone", async (t) => {
+  const document = makeDocument();
+  for (const [name, value] of Object.entries({
+    document,
+    window: { addEventListener() {}, clearTimeout() {}, setTimeout() {} },
+    requestAnimationFrame() {},
+  })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => previous ? Object.defineProperty(globalThis, name, previous) : delete globalThis[name]);
+  }
+  await import("../src/app.js?browser-wheel-zoom");
+  const canvas = document.querySelector("#skyCanvas");
+  for (const modifier of ["ctrlKey", "metaKey"]) {
+    let canceled = false;
+    canvas.dispatch("wheel", canvas, {
+      [modifier]: true, deltaY: -300, offsetX: 100, offsetY: 150,
+      preventDefault() { canceled = true; },
+    });
+    assert.equal(canceled, false, modifier + " wheel is reserved for the browser");
+  }
+  let canceled = false;
+  canvas.dispatch("wheel", canvas, {
+    deltaY: -300, offsetX: 100, offsetY: 150,
+    preventDefault() { canceled = true; },
+  });
+  assert.equal(canceled, true, "ordinary wheel still controls the sky");
+});
