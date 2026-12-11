@@ -1169,6 +1169,8 @@ function bindControls() {
   });
 
   canvas.addEventListener("wheel", (event) => {
+    // Leave browser zoom (including trackpad pinches reported as Ctrl+wheel) alone.
+    if (event.ctrlKey || event.metaKey) return;
     event.preventDefault();
     setFov(state.fov * Math.exp(event.deltaY * .0014), event.offsetX, event.offsetY);
   }, { passive: false });
