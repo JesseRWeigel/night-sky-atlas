@@ -29,3 +29,11 @@ export function bindPreviewPointer(canvas, { isPresenting, start, move, select }
   canvas.addEventListener("pointercancel", release);
   canvas.addEventListener("lostpointercapture", release);
 }
+
+export function bindPreviewWheel(canvas, { isPresenting, zoom }) {
+  canvas.addEventListener("wheel", (event) => {
+    // A trackpad pinch can arrive as Ctrl+wheel. Let the browser handle it.
+    if (isPresenting() || event.ctrlKey || event.metaKey) return;
+    zoom(event.deltaY);
+  }, { passive: true });
+}
