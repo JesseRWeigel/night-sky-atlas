@@ -3,7 +3,7 @@ import { VRButton } from "three/addons/webxr/VRButton.js";
 import { equatorialToHorizontal, solarSystemPositions } from "./astronomy.js";
 import { CONSTELLATION_LINES, DEEP_SKY, SOLAR_SYSTEM_INFO, STARS } from "./catalog.js";
 
-import { bindPreviewPointer } from "./vr-pointer.js";
+import { bindPreviewPointer, bindPreviewWheel } from "./vr-pointer.js";
 
 const $ = (selector) => document.querySelector(selector);
 const canvas = $("#vrCanvas");
@@ -659,11 +659,13 @@ bindPreviewPointer(canvas, {
     if (hit) selectObject(hit.object.userData.skyObject);
   },
 });
-canvas.addEventListener("wheel", (event) => {
-  if (renderer.xr.isPresenting) return;
-  camera.fov = THREE.MathUtils.clamp(camera.fov + event.deltaY * .025, 35, 95);
-  camera.updateProjectionMatrix();
-}, { passive: true });
+bindPreviewWheel(canvas, {
+  isPresenting: () => renderer.xr.isPresenting,
+  zoom(deltaY) {
+    camera.fov = THREE.MathUtils.clamp(camera.fov + deltaY * .025, 35, 95);
+    camera.updateProjectionMatrix();
+  },
+});
 
 window.addEventListener("resize", () => {
   camera.aspect = window.innerWidth / window.innerHeight;

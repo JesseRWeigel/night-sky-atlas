@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { bindPreviewPointer } from "../src/vr-pointer.js";
+import { bindPreviewPointer, bindPreviewWheel } from "../src/vr-pointer.js";
 
 function fixture() {
   const canvas = new EventTarget();
@@ -63,4 +63,30 @@ test("right mouse buttons and active headsets do not start a preview gesture", (
   pointer("pointermove", 2, 30);
   pointer("pointerup", 2, 30);
   assert.deepEqual(events, []);
+});
+
+test("browser zoom gestures never change the 3D preview's zoom", () => {
+  const canvas = new EventTarget();
+  const deltas = [];
+  let presenting = false;
+  bindPreviewWheel(canvas, {
+    isPresenting: () => presenting,
+    zoom: (delta) => deltas.push(delta),
+  });
+  const wheel = (modifiers = {}) => {
+    const event = Object.assign(new Event("wheel", { cancelable: true }), {
+      deltaY: 160,
+      ...modifiers,
+    });
+    canvas.dispatchEvent(event);
+    assert.equal(event.defaultPrevented, false);
+  };
+  wheel({ ctrlKey: true });
+  wheel({ metaKey: true });
+  assert.deepEqual(deltas, []);
+  wheel();
+  assert.deepEqual(deltas, [160]);
+  presenting = true;
+  wheel();
+  assert.deepEqual(deltas, [160]);
 });
