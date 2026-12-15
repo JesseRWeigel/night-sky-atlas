@@ -1,5 +1,5 @@
 import { createLocationRequest, wireManualCoordinates } from "./location-request.js";
-import { skyShortcut } from "./keyboard.js";
+import { activateFirstSearchResult, skyShortcut } from "./keyboard.js";
 import {
   angularSeparation,
   clamp,
@@ -1136,6 +1136,7 @@ function bindControls() {
 
   $("#searchInput").addEventListener("input", (event) => renderSearch(event.target.value));
   $("#searchInput").addEventListener("focus", (event) => renderSearch(event.target.value));
+  $("#searchInput").addEventListener("keydown", (event) => activateFirstSearchResult(event, $("#searchResults")));
   $("#searchResults").addEventListener("click", (event) => {
     const button = event.target.closest("[data-id]");
     if (!button) return;
