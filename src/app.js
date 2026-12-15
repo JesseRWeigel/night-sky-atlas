@@ -1137,6 +1137,12 @@ function bindControls() {
   $("#searchInput").addEventListener("input", (event) => renderSearch(event.target.value));
   $("#searchInput").addEventListener("focus", (event) => renderSearch(event.target.value));
   $("#searchInput").addEventListener("keydown", (event) => activateFirstSearchResult(event, $("#searchResults")));
+  // Tab can leave the search without a click. Keep results accessible while
+  // focus is inside, but don't leave them floating over the next control.
+  document.addEventListener("focusin", (event) => {
+    const results = $("#searchResults");
+    if (!results.hidden && !event.target.closest(".search-wrap")) results.hidden = true;
+  });
   $("#searchResults").addEventListener("click", (event) => {
     const button = event.target.closest("[data-id]");
     if (!button) return;
