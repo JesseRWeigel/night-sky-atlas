@@ -977,10 +977,15 @@ const plannerActions = new Proxy(actions, {
   },
 });
 
+function dismissSearchResults() {
+  $("#searchResults").hidden = true;
+  $("#searchStatus").textContent = "";
+}
+
 function renderSearch(query) {
   const container = $("#searchResults");
   if (!query.trim()) {
-    container.hidden = true;
+    dismissSearchResults();
     return;
   }
   const results = searchCatalog(allObjects(), query).slice(0, 9);
@@ -991,6 +996,11 @@ function renderSearch(query) {
       <em>${object.constellation || "Solar System"}</em>
     </button>`).join("") : `<div class="search-empty">No catalog objects match “${escapeHtml(query)}”</div>`;
   container.hidden = false;
+  const announcement = results.length
+    ? `${results.length} ${results.length === 1 ? "result shown" : "results shown"}`
+    : "No matching celestial objects";
+  const status = $("#searchStatus");
+  if (status.textContent !== announcement) status.textContent = announcement;
 }
 
 function escapeHtml(value) {
@@ -1007,7 +1017,7 @@ function closeMenus(except = null) {
     panel.hidden = true;
     button?.setAttribute("aria-expanded", "false");
   }
-  $("#searchResults").hidden = true;
+  dismissSearchResults();
 }
 
 function closeTopmostOverlay() {
@@ -1017,7 +1027,7 @@ function closeTopmostOverlay() {
   const dismissSearch = () => {
     // Focusing the input renders suggestions, so hide them after restoring focus.
     searchInput.focus();
-    searchResults.hidden = true;
+    dismissSearchResults();
     return true;
   };
   // Search can be opened on top of an already-open inspector. Respect focus.
@@ -1141,7 +1151,7 @@ function bindControls() {
   // focus is inside, but don't leave them floating over the next control.
   document.addEventListener("focusin", (event) => {
     const results = $("#searchResults");
-    if (!results.hidden && !event.target.closest(".search-wrap")) results.hidden = true;
+    if (!results.hidden && !event.target.closest(".search-wrap")) dismissSearchResults();
   });
   $("#searchResults").addEventListener("click", (event) => {
     const button = event.target.closest("[data-id]");
