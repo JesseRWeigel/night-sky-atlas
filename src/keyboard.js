@@ -9,3 +9,13 @@ export function skyShortcut(event, canvas) {
   if ([" ", "+", "=", "-", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return "sky";
   return null;
 }
+
+export function activateFirstSearchResult(event, results) {
+  if (event.key !== "Enter" || event.defaultPrevented || event.isComposing ||
+      event.keyCode === 229 || event.repeat || event.shiftKey || event.ctrlKey ||
+      event.metaKey || event.altKey || results.hidden) return;
+  const first = results.querySelector("button[data-id]");
+  if (!first) return;
+  event.preventDefault();
+  first.click();
+}
