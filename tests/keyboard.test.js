@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { skyShortcut } from '../src/keyboard.js';
+import { activateFirstSearchResult, skyShortcut } from '../src/keyboard.js';
 const canvas = { tagName: 'CANVAS', closest: () => null };
 const event = (key, extras = {}) => ({ key, target: canvas, ...extras });
 test('sky keys and slash work on the canvas', () => {
@@ -20,4 +20,20 @@ test('modifiers, composition and previously handled events are ignored', () => {
 test('unrelated panels retain arrow scrolling; body retains sky controls', () => {
  assert.equal(skyShortcut(event('ArrowDown',{target:{tagName:'DIV'}}),canvas),null);
  assert.equal(skyShortcut(event('ArrowDown',{target:{tagName:'BODY'}}),canvas),'sky');
+});
+test('Enter activates the first visible search result without consuming empty or IME input', () => {
+ let activated = 0, prevented = 0;
+ const hit = { click() { activated++; } };
+ const list = { hidden: false, querySelector: () => hit };
+ const enter = event('Enter', { preventDefault() { prevented++; } });
+ for (const flag of ['ctrlKey', 'metaKey', 'shiftKey', 'altKey', 'isComposing', 'repeat', 'defaultPrevented']) {
+  activateFirstSearchResult({ ...enter, [flag]: true }, list);
+ }
+ activateFirstSearchResult({ ...enter, keyCode: 229 }, list);
+ activateFirstSearchResult({ ...enter, key: 'Tab' }, list);
+ activateFirstSearchResult(enter, { ...list, hidden: true });
+ activateFirstSearchResult(enter, { ...list, querySelector: () => null });
+ assert.deepEqual([activated, prevented], [0, 0]);
+ activateFirstSearchResult(enter, list);
+ assert.deepEqual([activated, prevented], [1, 1]);
 });
