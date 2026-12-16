@@ -1042,6 +1042,8 @@ function closeTopmostOverlay() {
   };
   const focusedPanel = panels.find(([panel, button]) => !panel.hidden && (focused === button || panel.contains(focused)));
   if (focusedPanel) return dismissPanel(focusedPanel);
+  // Let the planner handle Escape when it contains focus, even with the inspector open.
+  if (state.planPanelOpen && (focused === $("#planToggle") || $("#planRail").contains(focused))) return false;
   if (inspector.classList.contains("open")) {
     closeInspector();
     $("#tonightToggle").focus();
