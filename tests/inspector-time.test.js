@@ -1030,3 +1030,26 @@ test("wheel zoom leaves browser zoom gestures alone", async (t) => {
   });
   assert.equal(canceled, true, "ordinary wheel still controls the sky");
 });
+
+test("mean solar clock does not round longitude before crossing midnight", async (t) => {
+  const document = makeDocument();
+  for (const [name, value] of Object.entries({
+    document,
+    window: { addEventListener() {}, clearTimeout() {}, setTimeout() {} },
+    requestAnimationFrame() {},
+  })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => previous ? Object.defineProperty(globalThis, name, previous) : delete globalThis[name]);
+  }
+  await import("../src/app.js?solar-midnight");
+  const $ = document.querySelector;
+  $("#sitePreset").value = "40.7128,-74.0060,New York City";
+  $("#sitePreset").dispatch("change");
+  $("#dateTimeInput").value = "2026-12-05T04:56";
+  $("#dateTimeInput").dispatch("change");
+  assert.equal($("#localTimeLabel").textContent, "23:59 mean solar time at longitude");
+  $("#dateTimeInput").value = "2026-12-05T04:57";
+  $("#dateTimeInput").dispatch("change");
+  assert.equal($("#localTimeLabel").textContent, "00:00 mean solar time at longitude");
+});
