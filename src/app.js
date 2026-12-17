@@ -826,8 +826,9 @@ function updateTimeUi() {
   updateDynamicCatalog();
   // The live sky keeps updating while the observer edits the UTC field.
   if (document.activeElement !== dateTimeInput) dateTimeInput.value = toDateInput(state.date);
-  const solarOffsetMinutes = Math.round(state.longitude * 4);
-  const solarDate = new Date(state.date.getTime() + solarOffsetMinutes * 60000);
+  // Preserve fractional minutes until the clock is formatted.
+  const solarOffsetMs = state.longitude * 240_000;
+  const solarDate = new Date(state.date.getTime() + solarOffsetMs);
   $("#localTimeLabel").textContent = `${solarDate.toISOString().slice(11, 16)} mean solar time at longitude`;
   updateInspectorPosition();
   updateTonightList();
