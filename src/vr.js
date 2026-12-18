@@ -637,11 +637,18 @@ $("#previewButton").addEventListener("click", () => {
 $("#closeVrObject").addEventListener("click", closeSelection);
 $("#vrTimeBack").addEventListener("click", () => { state.date = new Date(state.date.getTime() - 3600000); updateSky(true); });
 $("#vrTimeForward").addEventListener("click", () => { state.date = new Date(state.date.getTime() + 3600000); updateSky(true); });
-$("#vrPlay").addEventListener("click", () => {
-  state.playing = !state.playing;
-  $("#vrPlay").textContent = state.playing ? "Ⅱ" : "▶";
+function setPlaying(playing) {
+  state.playing = playing;
+  const playButton = $("#vrPlay");
+  playButton.textContent = playing ? "Ⅱ" : "▶";
+  playButton.setAttribute("aria-label", playing ? "Pause time" : "Resume time");
+}
+$("#vrPlay").addEventListener("click", () => setPlaying(!state.playing));
+$("#vrNow").addEventListener("click", () => {
+  state.date = new Date();
+  setPlaying(true);
+  updateSky(true);
 });
-$("#vrNow").addEventListener("click", () => { state.date = new Date(); state.playing = true; $("#vrPlay").textContent = "Ⅱ"; updateSky(true); });
 
 let previewYaw, previewPitch;
 bindPreviewPointer(canvas, {
