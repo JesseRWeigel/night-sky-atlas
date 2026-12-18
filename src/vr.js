@@ -629,7 +629,11 @@ renderer.xr.addEventListener("sessionend", () => {
   $(".drag-hint").hidden = false;
 });
 
-$("#previewButton").addEventListener("click", () => { $("#vrWelcome").hidden = true; });
+$("#previewButton").addEventListener("click", () => {
+  $("#vrWelcome").hidden = true;
+  // Keep keyboard navigation in the preview when the launch button disappears.
+  $("#vrTimeBack").focus();
+});
 $("#closeVrObject").addEventListener("click", closeSelection);
 $("#vrTimeBack").addEventListener("click", () => { state.date = new Date(state.date.getTime() - 3600000); updateSky(true); });
 $("#vrTimeForward").addEventListener("click", () => { state.date = new Date(state.date.getTime() + 3600000); updateSky(true); });
