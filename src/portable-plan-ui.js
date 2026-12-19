@@ -78,6 +78,7 @@ export function mountPortablePlanUi({ root, getPlan, getLocation }) {
       output.value = json;
       outputGroup.hidden = false;
       output.focus();
+      output.select();
     } catch {
       exportStatus.textContent = "Could not export this saved plan.";
     }

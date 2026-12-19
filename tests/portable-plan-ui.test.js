@@ -43,8 +43,10 @@ test("manual controls preview export and import without writing the saved plan",
     value = "";
     hidden = false;
     focused = false;
+    selected = false;
     children = [];
     focus() { this.focused = true; }
+    select() { this.selected = this.focused && this.value.length > 0; }
     replaceChildren() { this.children = []; }
     append(child) { this.children.push(child); }
   }
@@ -70,6 +72,7 @@ test("manual controls preview export and import without writing the saved plan",
   click("portableExport");
   const json = node("portableOutput").value;
   assert.equal(node("portableOutput").focused, true);
+  assert.equal(node("portableOutput").selected, true);
   assert.equal(node("portableOutputGroup").hidden, false);
   assert.doesNotMatch(json, /Private|Fixture observer|40\.7128|-74\.006/);
   assert.match(node("portableExportTime").textContent, /UTC:.*Browser time/);
